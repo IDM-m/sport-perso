@@ -543,6 +543,8 @@ button { font-family: inherit; }
 .dot-meta { background: #4C6B62; }
 .dot-marche { background: #3E8F6E; }
 .dot-sport { background: var(--green); box-shadow: 0 0 8px rgba(110,231,183,0.6); }
+.dot-corr { background: transparent; border: 1px dashed var(--text-dim); }
+.legend-item[hidden] { display: none; }
 
 /* Hydratation */
 .hydra-card .cal-bar-head b { color: var(--water); }
@@ -1275,3 +1277,58 @@ body.rest-on .views { padding-bottom: 88px; }
   .fab { display: none; }
   .toast, .rest-timer { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ===================== COACH : verdict, dépense mesurée, saisie rapide ===================== */
+.eta-verdict b, .cal-bar-note b.ok, .cal-bar-note b.warn { font-weight: 600; }
+.eta-verdict b.ok, .cal-bar-note b.ok { color: var(--green); }
+.eta-verdict b.warn, .cal-bar-note b.warn { color: var(--orange); }
+.tdee-note { color: var(--text-faint); }
+.tdee-note b { color: var(--text); font-family: 'JetBrains Mono', monospace; font-weight: 600; }
+.link-inline {
+  background: none; border: none; padding: 0; margin: 0; font: inherit; color: var(--green);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.link-inline[hidden] { display: none; }
+
+/* Titre de carte + date du jour saisi, sur une ligne */
+.card-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.card-head-row .card-label { margin: 0; }
+.date-mini {
+  background: var(--surface-hi); border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim);
+  font: 500 12.5px 'Inter', sans-serif; padding: 6px 12px; color-scheme: dark; min-width: 0;
+}
+.date-mini:focus { border-color: var(--green); outline: none; color: var(--text); }
+
+/* +100 / +250 / +500 kcal */
+.kcal-rapide { display: flex; gap: 8px; }
+.kcal-rapide button {
+  flex: 1; background: var(--surface-hi); border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+  font: 600 14px 'JetBrains Mono', monospace; padding: 10px 0; cursor: pointer;
+  transition: border-color 0.15s var(--ease), transform 0.1s var(--ease);
+}
+.kcal-rapide button:hover { border-color: var(--orange); }
+.kcal-rapide button:active { transform: scale(0.96); }
+
+/* Jour incomplet du bilan : un tap pour le compléter */
+.b7-fill {
+  background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.b7-fill:hover { color: var(--text); }
+
+/* Sous le graphique de poids : départ, actuel, variation */
+.chart-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: center; }
+.chart-stats[hidden] { display: none; }
+.chart-stats small { display: block; font-size: 11px; color: var(--text-faint); margin-bottom: 2px; }
+.chart-stats b { font: 700 15px 'JetBrains Mono', monospace; color: var(--text); }
+.chart-stats b.ok { color: var(--green); }
+.chart-stats b.warn { color: var(--orange); }
+
+/* Conseil de charge, au bout de la ligne « la dernière fois » */
+.exo-up {
+  background: rgba(110,231,183,0.1); border: 1px solid rgba(110,231,183,0.35); border-radius: 999px;
+  color: var(--green); font: 600 11px 'Inter', sans-serif; padding: 2px 9px; cursor: pointer;
+}
+.exo-up:hover { background: rgba(110,231,183,0.18); }
+.dot-corr { background: transparent; border: 1px dashed var(--text-dim); }
+.legend-item[hidden] { display: none; }

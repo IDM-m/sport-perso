@@ -18,7 +18,8 @@ const state = {
   activiteJour: null, // pas / calories de marche du jour (synchro Santé)
   seancesJour: [], // séances du jour (chargées une fois, réutilisées par le dashboard)
   nutritionJour: null, // calories / protéines / eau du jour (synchro Santé ou saisie manuelle)
-  histoJours: { nutrition: [], activite: [], seances: [] }, // 8 derniers jours, pour le bilan de la semaine
+  histoJours: { nutrition: [], activite: [], seances: [] }, // 29 derniers jours : bilan de la semaine et dépense mesurée
+  depense: null, // dépense réelle mesurée sur 28 j : { ok, mesuree, estime, ecart } ou { ok: false, dispoLe }
   dernieresPerfs: {}, // { [exerciceId]: {date, sets:[{poids,reps,pause}]} | null } — cache "la dernière fois"
   reprises: [], // dernières séances de muscu (avec leurs séries), rechargeables d'un tap
   programme: [], // programme de la semaine : [{jour (1 = lundi), nom, orientation, muscu:[…], cardio}]
@@ -688,18 +689,19 @@ function activiteDuJour(activite, kcalSeances, poidsKg, facteur = state.profil?.
 
 // Bilan calorique d'une journée. `consomme` reste null tant que rien n'a été reçu ni saisi :
 // un jour sans donnée n'est jamais un jour à 0 kcal, il est simplement incomplet.
-function bilanJour({ nutrition, activite, seances, poidsKg }) {
+// `correction` : écart constaté entre la dépense mesurée et ce brûlé estimé (voir plus bas).
+function bilanJour({ nutrition, activite, seances, poidsKg, correction = correctionKcal() }) {
   const base = bmr(poidsKg) || 0;
   const kcalSeances = (seances || [])
     .filter((s) => s.statut === "faite")
     .reduce((s, x) => s + Number(x.calories_brulees || 0), 0);
   const act = activiteDuJour(activite, kcalSeances, poidsKg);
-  const brule = base + act.total;
+  const brule = Math.max(base, base + act.total + correction);
   const consomme = nutrition?.calories != null ? Number(nutrition.calories) : null;
   const objectif = objectifDeficit();
   const budget = Math.max(brule - objectif, base); // plancher de sécurité : jamais sous le métabolisme de base
   return {
-    base, act, brule, consomme, objectif, budget,
+    base, act, brule, consomme, objectif, budget, correction,
     budgetPlancher: brule - objectif < base,
     complet: consomme != null,
     partiel: consomme != null && consomme < CONSOMME_MIN_PLAUSIBLE,
@@ -707,11 +709,11 @@ function bilanJour({ nutrition, activite, seances, poidsKg }) {
   };
 }
 
-// Nutrition, activité et séances des 8 derniers jours en trois requêtes : le jour courant
-// en est extrait, le reste sert au bilan « 7 derniers jours ».
+// Nutrition, activité et séances des 29 derniers jours en trois requêtes : le jour courant
+// en est extrait, le reste sert au bilan « 7 derniers jours » et à la dépense mesurée (28 j).
 async function loadHistoJours() {
   const debut = new Date();
-  debut.setDate(debut.getDate() - 7);
+  debut.setDate(debut.getDate() - DEPENSE_FENETRE_J);
   const dStr = toDateStr(debut);
   const [n, a, s] = await Promise.all([
     sb.from("nutrition_jour").select("*").eq("user_id", state.user.id).gte("date", dStr),
@@ -766,20 +768,26 @@ $("#poids-save").addEventListener("click", async () => {
   const val = parseDecimal($("#poids-input").value);
   if (!Number.isFinite(val) || val <= 0) { showToast("Entre un poids, ex. 112,4"); $("#poids-input").focus(); return; }
   if (val < 30 || val > 300) { showToast("Poids hors limites (30 à 300 kg)"); return; }
-  const dernier = dernierPoids();
+  const date = dateSaisie("#poids-date");
+  // Pour un jour passé, l'écart se mesure à la pesée la plus proche dans le temps.
+  const voisine = state.poidsHistorique
+    .filter((p) => p.date !== date)
+    .reduce((best, p) => (!best || Math.abs(joursEntre(p.date, date)) < Math.abs(joursEntre(best.date, date)) ? p : best), null);
+  const dernier = voisine ? Number(voisine.valeur_kg) : null;
   if (dernier && Math.abs(val - dernier) / dernier > 0.05) {
     const ecart = val - dernier;
-    if (!confirm(`${fmtKg(val)} kg, soit ${ecart > 0 ? "+" : ""}${fmtKg(ecart)} kg par rapport à la dernière pesée (${fmtKg(dernier)} kg).\nConfirmer ?`)) return;
+    if (!confirm(`${fmtKg(val)} kg, soit ${ecart > 0 ? "+" : ""}${fmtKg(ecart)} kg par rapport à la pesée du ${formatDate(voisine.date)} (${fmtKg(dernier)} kg).\nConfirmer ?`)) return;
   }
-  const today = toDateStr();
-  const remplace = state.poidsHistorique.some((p) => p.date === today);
+  const remplace = state.poidsHistorique.some((p) => p.date === date);
   const { error } = await sb.from("poids").upsert(
-    { user_id: state.user.id, date: today, valeur_kg: val },
+    { user_id: state.user.id, date, valeur_kg: val },
     { onConflict: "user_id,date" },
   );
   if (error) { showToast("Erreur : " + error.message); return; }
   $("#poids-input").value = "";
-  showToast(remplace ? "Pesée du jour remplacée ✓" : "Pesée enregistrée ✓");
+  $("#poids-date").value = toDateStr();
+  const jour = date === toDateStr() ? "du jour" : `du ${formatDate(date)}`;
+  showToast(remplace ? `Pesée ${jour} remplacée ✓` : date === toDateStr() ? "Pesée enregistrée ✓" : `Pesée ${jour} enregistrée ✓`);
   await refreshAll();
 });
 
@@ -859,7 +867,18 @@ function renderWeightChart() {
   const hist = state.poidsHistorique;
   const objectifPoids = poidsObjectif();
   const depart = poidsDepart();
-  $("#chart-head-range").textContent = depart && objectifPoids ? `${fmtKg(depart)} kg → ${fmtKg(objectifPoids)} kg` : "";
+  $("#chart-head-range").textContent = objectifPoids ? `Objectif ${fmtKg(objectifPoids)} kg` : "";
+
+  // Sous le graphique (idée de Delta) : départ, dernière pesée et variation totale.
+  const actuel = dernierPoids();
+  $("#chart-stats").hidden = !(depart && actuel);
+  if (depart && actuel) {
+    const variation = actuel - depart;
+    $("#cs-depart").textContent = `${fmtKg(depart)} kg`;
+    $("#cs-actuel").textContent = `${fmtKg(actuel)} kg`;
+    $("#cs-variation").textContent = `${variation > 0 ? "+" : variation < 0 ? "−" : ""}${fmtKg(Math.abs(variation))} kg`;
+    $("#cs-variation").className = variation < 0 ? "ok" : variation > 0 ? "warn" : "";
+  }
 
   const labelsReel = hist.map((p) => formatDate(p.date));
   const valuesReel = hist.map((p) => Number(p.valeur_kg));
@@ -965,9 +984,36 @@ function renderWeightChart() {
 const ETA_MIN_PESEES = 3;
 const ETA_MIN_JOURS = 7;
 
+// Droite de tendance (moindres carrés) d'une série de pesées : pente en kg/jour, et poids
+// de la tendance à une date donnée. Sert à l'arrivée estimée comme à la dépense mesurée.
+function tendancePoids(pesees) {
+  const t0 = dateDe(pesees[0].date).getTime();
+  const xs = pesees.map((p) => (dateDe(p.date).getTime() - t0) / 86400000);
+  const ys = pesees.map((p) => Number(p.valeur_kg));
+  const mx = xs.reduce((s, v) => s + v, 0) / xs.length;
+  const my = ys.reduce((s, v) => s + v, 0) / ys.length;
+  const varX = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+  const pente = varX > 0 ? xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / varX : 0;
+  return { pente, n: pesees.length, jours: xs[xs.length - 1], poidsA: (ms) => my + pente * ((ms - t0) / 86400000 - mx) };
+}
+
+// Verdict du rythme (idée de cut-coach) : le rythme réel face à celui que promet l'objectif de
+// déficit. Au-delà de 1 % du poids par semaine, c'est trop rapide (muscle et fatigue).
+function verdictRythme(perteSem, poids) {
+  const prevuSem = objectifDeficit() * 7 / KCAL_PAR_KG;
+  const prevu = `Prévu ${fmtKg(prevuSem, 2)} kg/sem · `;
+  if (perteSem > poids * 0.01) return `${prevu}<b class="warn">Trop rapide : mange un peu plus</b>`;
+  if (perteSem >= prevuSem * 0.8) return `${prevu}<b class="ok">Garde le cap</b>`;
+  // Si la dépense mesurée corrige déjà le budget, inutile d'y ajouter un chiffre : le budget suit.
+  const kcal = Math.round(((prevuSem - Math.max(0, perteSem)) * KCAL_PAR_KG / 7) / 50) * 50;
+  return `${prevu}<b class="warn">Serre la vis${state.depense?.ok || kcal < 50 ? "" : ` : ~${kcal} kcal de moins par jour`}</b>`;
+}
+
 function estimationETA() {
   const h = state.poidsHistorique;
   const objectif = poidsObjectif();
+  const verdict = $("#eta-verdict");
+  verdict.hidden = true;
   if (!objectif) {
     $("#eta-value").textContent = "—";
     $("#eta-sub").textContent = "Renseigne ton poids objectif dans Profil";
@@ -983,16 +1029,11 @@ function estimationETA() {
     return;
   }
 
-  const t0 = dateDe(base[0].date).getTime();
-  const xs = base.map((p) => (dateDe(p.date).getTime() - t0) / 86400000);
-  const ys = base.map((p) => Number(p.valeur_kg));
-  const mx = xs.reduce((s, v) => s + v, 0) / xs.length;
-  const my = ys.reduce((s, v) => s + v, 0) / ys.length;
-  const varX = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
-  const pente = varX > 0 ? xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / varX : 0;
-  const perteParJour = -pente;
-  const xNow = (Date.now() - t0) / 86400000;
-  const poidsTendance = my + pente * (xNow - mx);
+  const t = tendancePoids(base);
+  const perteParJour = -t.pente;
+  const poidsTendance = t.poidsA(Date.now());
+  verdict.innerHTML = verdictRythme(perteParJour * 7, poidsTendance);
+  verdict.hidden = false;
 
   if (perteParJour <= 0.005) {
     $("#eta-value").textContent = "—";
@@ -1003,6 +1044,7 @@ function estimationETA() {
   if (kgRestants <= 0) {
     $("#eta-value").textContent = "Objectif atteint 🎉";
     $("#eta-sub").textContent = "";
+    verdict.hidden = true;
     return;
   }
   const joursRestants = Math.round(kgRestants / perteParJour);
@@ -1016,15 +1058,160 @@ function estimationETA() {
   $("#eta-sub").textContent = `${joursRestants} jours au rythme réel : ${fmtKg(perteParJour * 7, 2)} kg/semaine (tendance sur ${base.length} pesées, ${Math.round(jours)} j)`;
 }
 
+// ---------------- DÉPENSE RÉELLE MESURÉE (idée de FitnessVolt et de Delta) ----------------
+// Ce qu'on a mangé en moyenne, plus l'énergie de la variation de poids (7 700 kcal par kg),
+// donne ce qu'on a vraiment brûlé. Ce chiffre est comparé au « brûlé » estimé par l'app
+// (métabolisme Mifflin + activité Santé + séances) : l'écart corrige le brûlé, donc le budget
+// et le déficit affichés, au plus de 200 kcal par semaine et jamais au-delà de ±600 kcal/j.
+// Fenêtre : les 28 derniers jours finis (aujourd'hui exclu, il n'est pas terminé). Les 14
+// premiers jours de pesées sont écartés : un début de régime fait surtout perdre de l'eau et
+// du glycogène, ce qui gonflerait la dépense de plusieurs centaines de kcal.
+const DEPENSE_FENETRE_J = 28;
+const DEPENSE_ECARTE_DEBUT_J = 14;
+const DEPENSE_MIN_PESEES = 8;
+const DEPENSE_MIN_JOURS = 14;
+const CORRECTION_PAS_MAX = 200; // variation maximale d'une semaine à l'autre
+const CORRECTION_MAX = 600; // correction maximale, dans un sens ou dans l'autre
+const CORRECTION_SEUIL = 50; // en dessous, l'écart n'est que du bruit de mesure
+
+function correctionKcal() {
+  return Number(state.profil?.correction_kcal || 0);
+}
+function decaleJours(dateStr, n) {
+  const d = dateDe(dateStr); d.setDate(d.getDate() + n); return toDateStr(d);
+}
+function joursEntre(a, b) {
+  return Math.round((dateDe(b) - dateDe(a)) / 86400000);
+}
+
+function depenseMesuree() {
+  const premiere = state.poidsHistorique[0]?.date;
+  const dispoLe = premiere ? decaleJours(premiere, DEPENSE_ECARTE_DEBUT_J + DEPENSE_MIN_JOURS + 1) : null;
+  const hier = decaleJours(toDateStr(), -1);
+  if (!premiere || toDateStr() < dispoLe) return { ok: false, dispoLe, sansPesee: !premiere };
+
+  const debut = [decaleJours(hier, 1 - DEPENSE_FENETRE_J), decaleJours(premiere, DEPENSE_ECARTE_DEBUT_J)].sort()[1];
+  const pesees = state.poidsHistorique.filter((p) => p.date >= debut && p.date <= hier);
+  const { nutrition, activite, seances } = state.histoJours;
+  const jours = [];
+  for (let ds = debut; ds <= hier; ds = decaleJours(ds, 1)) {
+    const b = bilanJour({
+      nutrition: nutrition.find((x) => x.date === ds),
+      activite: activite.find((x) => x.date === ds),
+      seances: seances.filter((x) => x.date === ds),
+      poidsKg: poidsADate(ds),
+      correction: 0, // l'estimation brute de l'app : c'est elle qu'on juge
+    });
+    if (b.complet && !b.partiel) jours.push(b);
+  }
+  const nbJours = joursEntre(debut, hier) + 1;
+  const etendue = pesees.length ? joursEntre(pesees[0].date, pesees[pesees.length - 1].date) : 0;
+  if (pesees.length < DEPENSE_MIN_PESEES || etendue < DEPENSE_MIN_JOURS || jours.length < Math.max(7, nbJours / 2)) {
+    return { ok: false, dispoLe: null };
+  }
+  const moyenne = (vals) => vals.reduce((s, v) => s + v, 0) / vals.length;
+  const mesuree = moyenne(jours.map((b) => b.consomme)) - tendancePoids(pesees).pente * KCAL_PAR_KG;
+  const estime = moyenne(jours.map((b) => b.brule));
+  return { ok: true, mesuree, estime, ecart: mesuree - estime };
+}
+
+// Une fois par semaine au plus : rapproche la correction de l'écart mesuré, de 200 kcal maximum.
+async function majCorrection() {
+  state.depense = depenseMesuree();
+  const p = state.profil;
+  const d = state.depense;
+  const today = toDateStr();
+  if (!p || !d.ok || (p.correction_le && joursEntre(p.correction_le, today) < 7)) return;
+  const actuelle = correctionKcal();
+  const cible = Math.max(-CORRECTION_MAX, Math.min(CORRECTION_MAX, Math.round(d.ecart / 10) * 10));
+  if (Math.abs(cible - actuelle) < CORRECTION_SEUIL) return;
+  const pas = Math.max(-CORRECTION_PAS_MAX, Math.min(CORRECTION_PAS_MAX, cible - actuelle));
+  const maj = { correction_kcal: actuelle + pas, correction_avant: actuelle, correction_le: today };
+  const { error } = await sb.from("profil").update(maj).eq("user_id", state.user.id);
+  if (!error) Object.assign(p, maj);
+}
+
+// Une ligne sous la barre « Brûlé », et un bouton Annuler pendant la semaine qui suit un ajustement.
+function renderDepense() {
+  const d = state.depense;
+  const p = state.profil;
+  const corr = correctionKcal();
+  const kcal = (v) => Math.round(v).toLocaleString("fr-FR");
+  let html = !d ? ""
+    : d.ok ? `Dépense réelle (28 j) : <b>${kcal(d.mesuree)}</b> kcal/j, l'app estimait ${kcal(d.estime)}`
+    : d.sansPesee ? "Dépense réelle mesurée : après 4 semaines de pesées et de calories."
+    : d.dispoLe ? `Dépense réelle mesurée : à partir du ${dateDe(d.dispoLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, si tu te pèses et notes tes calories.`
+    : "Dépense réelle : il manque des pesées ou des jours de calories sur les 4 dernières semaines.";
+  if (corr) html += `${html ? " · " : ""}budget corrigé de ${corr > 0 ? "+" : "−"}${Math.abs(corr)} kcal`;
+  $("#tdee-note").innerHTML = html;
+  $("#tdee-annuler").hidden = !(p?.correction_avant != null && p.correction_le && joursEntre(p.correction_le, toDateStr()) < 7);
+}
+
+$("#tdee-annuler").addEventListener("click", async () => {
+  const p = state.profil;
+  if (p?.correction_avant == null) return;
+  // La date est remise à aujourd'hui : pas de nouvel ajustement avant une semaine.
+  const maj = { correction_kcal: p.correction_avant, correction_avant: null, correction_le: toDateStr() };
+  const { error } = await sb.from("profil").update(maj).eq("user_id", state.user.id);
+  if (error) { showToast("Erreur : " + error.message); return; }
+  Object.assign(p, maj);
+  showToast("Budget remis comme avant");
+  renderGauge();
+  renderBilan7();
+});
+
 // ---------------- NUTRITION (app de nutrition → Santé → Raccourcis, ou saisie manuelle) ----------------
 
 // Saisie manuelle : seuls les champs remplis sont envoyés, pour ne jamais écraser avec un vide
 // ce que le raccourci a déjà synchronisé (PostgREST ne met à jour que les colonnes présentes).
+// ---- Jour saisi : aujourd'hui par défaut, ou un jour oublié des 4 dernières semaines (idée de
+// Delta). Les jours « incomplet » du bilan 7 jours mènent ici, sur le bon jour. Après chaque
+// enregistrement, la date revient à aujourd'hui pour ne pas saisir par erreur sur un vieux jour.
+// La pesée accepte n'importe quel jour passé ; la nutrition s'arrête à 28 jours, la période chargée.
+function bornerChampsDate() {
+  const today = toDateStr();
+  for (const id of ["#poids-date", "#nutrition-date"]) {
+    const el = $(id);
+    el.max = today;
+    if (!el.value || el.value > today) el.value = today;
+  }
+  $("#nutrition-date").min = decaleJours(today, -DEPENSE_FENETRE_J);
+  if ($("#nutrition-date").value < $("#nutrition-date").min) $("#nutrition-date").value = today;
+}
+function dateSaisie(id) {
+  const v = $(id).value;
+  return v && v <= toDateStr() ? v : toDateStr();
+}
+function libelleJour(dateStr) {
+  return dateStr === toDateStr() ? "aujourd'hui" : `le ${dateDe(dateStr).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`;
+}
+function nutritionDu(dateStr) {
+  return state.histoJours.nutrition.find((x) => x.date === dateStr) || null;
+}
+
+function remplirSaisieNutrition() {
+  const n = nutritionDu(dateSaisie("#nutrition-date"));
+  $("#nutrition-calories").value = n?.calories != null ? Math.round(n.calories) : "";
+  $("#nutrition-proteines").value = n?.proteines_g != null ? Number(n.proteines_g) : "";
+  $("#nutrition-eau").value = n?.eau_litres != null ? Number(n.eau_litres) : "";
+}
+$("#nutrition-date").addEventListener("change", remplirSaisieNutrition);
+
+async function enregistrerNutrition(payload, message) {
+  const { error } = await sb.from("nutrition_jour").upsert(payload, { onConflict: "user_id,date" });
+  if (error) { showToast("Erreur : " + error.message); return false; }
+  $("#nutrition-date").value = toDateStr();
+  showToast(message);
+  await refreshAll();
+  return true;
+}
+
 $("#nutrition-save").addEventListener("click", async () => {
+  const date = dateSaisie("#nutrition-date");
   const cal = parseDecimal($("#nutrition-calories").value);
   const prot = parseDecimal($("#nutrition-proteines").value);
   const eau = parseDecimal($("#nutrition-eau").value);
-  const payload = { user_id: state.user.id, date: toDateStr(), source: "manuel", updated_at: new Date().toISOString() };
+  const payload = { user_id: state.user.id, date, source: "manuel", updated_at: new Date().toISOString() };
   if (cal > 0) payload.calories = cal;
   if (prot > 0) payload.proteines_g = prot;
   if (eau > 0) payload.eau_litres = eau > 25 ? eau / 1000 : eau; // ml tolérés
@@ -1032,10 +1219,36 @@ $("#nutrition-save").addEventListener("click", async () => {
     showToast("Renseigne au moins une valeur");
     return;
   }
-  const { error } = await sb.from("nutrition_jour").upsert(payload, { onConflict: "user_id,date" });
-  if (error) { showToast("Erreur : " + error.message); return; }
-  showToast("Nutrition enregistrée ✓");
-  await refreshAll();
+  await enregistrerNutrition(payload, date === toDateStr() ? "Nutrition enregistrée ✓" : `Nutrition du ${formatDate(date)} enregistrée ✓`);
+});
+
+// Ajout rapide (idée de karpathy/calorie) : chaque tap ajoute au total du jour saisi, sans calcul
+// de tête. Si Yazio a des calories ce jour-là, la synchro du soir remplace ce total par le sien.
+// Le total est mis à jour sur place avant l'envoi : plusieurs taps d'affilée s'additionnent sans
+// attendre la base, et la relecture complète n'a lieu qu'une fois les taps terminés.
+let relectureRapide = null;
+$("#kcal-rapide").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-kcal]");
+  if (!btn) return;
+  const date = dateSaisie("#nutrition-date");
+  let n = nutritionDu(date);
+  if (!n) {
+    n = { user_id: state.user.id, date };
+    state.histoJours.nutrition.push(n);
+    if (date === toDateStr()) state.nutritionJour = n;
+  }
+  n.calories = Number(n.calories || 0) + Number(btn.dataset.kcal);
+  n.source = "manuel";
+  renderGauge();
+  renderBilan7();
+  showToast(`+${btn.dataset.kcal} kcal · ${n.calories.toLocaleString("fr-FR")} kcal ${libelleJour(date)}`);
+  const { error } = await sb.from("nutrition_jour").upsert(
+    { user_id: state.user.id, date, calories: n.calories, source: "manuel", updated_at: new Date().toISOString() },
+    { onConflict: "user_id,date" },
+  );
+  if (error) showToast("Erreur : " + error.message);
+  clearTimeout(relectureRapide);
+  relectureRapide = setTimeout(refreshAll, 1200);
 });
 
 // Cible de protéines : 1,6 g par kg de poids OBJECTIF (pas de poids actuel), le repère
@@ -1052,11 +1265,9 @@ function objectifProteines() {
 
 function renderNutrition() {
   const n = state.nutritionJour;
+  remplirSaisieNutrition();
   if (!n) {
     $("#nutrition-today").innerHTML = `<p class="empty-row">Aucune donnée pour aujourd'hui — la synchro passe chaque soir, ou saisis tes valeurs ci-dessous.</p>`;
-    $("#nutrition-calories").value = "";
-    $("#nutrition-proteines").value = "";
-    $("#nutrition-eau").value = "";
   } else {
     const sourceLabel = n.source === "manuel" ? "✏️ Saisi manuellement" : "🔄 Synchronisé depuis Apple Santé";
     $("#nutrition-today").innerHTML = `
@@ -1067,9 +1278,6 @@ function renderNutrition() {
       </div>
       <p class="nutrition-source">${sourceLabel}</p>
     `;
-    $("#nutrition-calories").value = n.calories != null ? Math.round(n.calories) : "";
-    $("#nutrition-proteines").value = n.proteines_g != null ? Number(n.proteines_g) : "";
-    $("#nutrition-eau").value = n.eau_litres != null ? Number(n.eau_litres) : "";
   }
 
   // Protéines du jour vs cible
@@ -1406,17 +1614,50 @@ function dernierePerfHtml(exerciceId) {
   return `<span class="ago">${ilYA(perf.date)}</span><span class="sets">${detail}</span>`;
 }
 
+// ---- Conseil de charge (idée de cut-coach) : la dernière fois, toutes les séries ont atteint les
+// reps visées par le programme, à charge constante ? Alors on propose de monter d'un palier.
+// Sans objectif de reps (exercice ajouté à la main), ou avec des charges variables, pas de conseil.
+// Le palier suit les charges déjà utilisées : 70 ou 27,5 kg (barre, machine) montent de 2,5 ;
+// 26 ou 12 kg (haltères) de 2 ; une charge impaire comme 9 kg, de 1.
+const paliersKg = (charge) => (charge % 2.5 === 0 ? 2.5 : charge % 2 === 0 ? 2 : 1);
+
+function chargeSuggeree(perf, rows) {
+  const cible = Math.max(0, ...rows.map((r) => Number(r.cible) || 0));
+  if (!perf || !perf.sets.length || !cible) return null;
+  const charge = perf.sets[0].poids;
+  if (!(charge > 0) || perf.sets.some((s) => s.poids !== charge)) return null;
+  if (perf.sets.length < rows.length || perf.sets.some((s) => s.reps < cible)) return null;
+  const suivante = charge + paliersKg(charge);
+  // Déjà monté (à la main ou via le bouton) : plus rien à proposer.
+  return rows.every((r) => r.done || Number(r.poidsKg) >= suivante) ? null : suivante;
+}
+
 function appliquerDernieresPerfs() {
   $$("#muscu-series-list .exo-block").forEach((el) => {
     const slot = el.querySelector(".exo-last");
     if (!slot) return;
     const id = el.dataset.exo;
     if (!(id in state.dernieresPerfs)) { chargerDernierePerf(id); return; }
-    const html = dernierePerfHtml(id);
+    const rows = [...el.querySelectorAll(".serie-row")].map((r) => state.muscuSeries[Number(r.dataset.i)]).filter(Boolean);
+    const kg = chargeSuggeree(state.dernieresPerfs[id], rows);
+    const html = dernierePerfHtml(id)
+      + (kg ? `<button type="button" class="exo-up" data-kg="${kg}" aria-label="Toutes les reps faites la dernière fois : passer les séries à ${fmtKg(kg)} kg">Passe à ${fmtKg(kg)} kg</button>` : "");
     slot.innerHTML = html;
     slot.hidden = !html;
   });
 }
+
+$("#muscu-series-list").addEventListener("click", (e) => {
+  const btn = e.target.closest(".exo-up");
+  if (!btn) return;
+  const kg = Number(btn.dataset.kg);
+  btn.closest(".exo-block").querySelectorAll(".serie-row").forEach((r) => {
+    const row = state.muscuSeries[Number(r.dataset.i)];
+    if (row && !row.done) row.poidsKg = kg;
+  });
+  renderSerieRows();
+  showToast(`Charge passée à ${fmtKg(kg)} kg`);
+});
 
 // ---------------- CHRONO DE REPOS ----------------
 // Démarre au moment où une série est validée (Entrée), ou à la demande via ⏱.
@@ -1922,7 +2163,8 @@ async function seriesDepuisProgramme(p) {
     const k = rang[r.exercice_id] = (rang[r.exercice_id] ?? -1) + 1;
     const sets = state.dernieresPerfs[r.exercice_id]?.sets || [];
     const poidsKg = (sets[k] ?? sets[sets.length - 1])?.poids ?? remembered[r.exercice_id]?.poidsKg ?? 0;
-    return { exerciceId: r.exercice_id, reps: Number(r.reps), poidsKg, pauseSec: Number(r.pause_sec) };
+    // `cible` : les reps visées par le programme, qui décident du conseil « Passe à … kg ».
+    return { exerciceId: r.exercice_id, reps: Number(r.reps), poidsKg, pauseSec: Number(r.pause_sec), cible: Number(r.reps) };
   });
 }
 
@@ -2140,7 +2382,7 @@ function renderReprises() {
 // Remplace la saisie par ces séries (séance passée, modèle…), après confirmation si on écrase du travail.
 function chargerSeriesDansFormulaire(series, message) {
   if (saisieEnCours() && !confirm("Remplacer la saisie en cours ?")) return false;
-  state.muscuSeries = series.map(({ exerciceId, reps, poidsKg, pauseSec }) => ({ exerciceId, reps, poidsKg, pauseSec }));
+  state.muscuSeries = series.map(({ exerciceId, reps, poidsKg, pauseSec, cible }) => ({ exerciceId, reps, poidsKg, pauseSec, ...(cible ? { cible } : {}) }));
   stopRest();
   renderSerieRows();
   if (message) showToast(message);
@@ -2381,11 +2623,15 @@ function renderGauge() {
     seances: state.seancesJour,
     poidsKg: dernierPoids() || 80,
   });
-  const { base, act, brule, consomme, objectif, budget } = b;
+  const { base, act, brule, consomme, objectif, budget, correction } = b;
 
-  // Barre "Brûlé" : segments empilés métabolisme + marche + sport
-  const scaleMax = Math.max(brule, 200) * 1.15;
-  $("#brule-meta-seg").style.width = `${(base / scaleMax) * 100}%`;
+  // Barre "Brûlé" : segments empilés métabolisme + marche + sport ; la correction mesurée
+  // (souvent négative) est retranchée du segment métabolisme pour que la barre fasse le total.
+  const scaleMax = Math.max(brule, base + act.total, 200) * 1.15;
+  $("#brule-meta-seg").style.width = `${(Math.max(0, base + correction) / scaleMax) * 100}%`;
+  $("#leg-corr-item").hidden = !correction;
+  $("#leg-corr").textContent = `${correction > 0 ? "+" : "−"}${Math.abs(correction)} kcal`;
+  renderDepense();
   $("#brule-marche-seg").style.width = `${(act.marche / scaleMax) * 100}%`;
   $("#brule-sport-seg").style.width = `${(act.sport / scaleMax) * 100}%`;
   $("#brule-total-value").textContent = `${Math.round(brule)} kcal`;
@@ -2419,11 +2665,17 @@ function renderGauge() {
   $("#consomme-seg").style.width = `${Math.min(100, (consomme / (budget || 1)) * 100)}%`;
   $("#consomme-seg").classList.toggle("over-budget", consomme > budget);
   $("#consomme-value").textContent = Math.round(consomme);
-  $("#budget-note").textContent = b.budgetPlancher
-    ? "Budget limité à ton métabolisme de base par sécurité"
+  // « Reste à manger » en vert, ou dépassement en orange (idée de karpathy/calorie).
+  const reste = Math.round(budget - consomme);
+  const resteHtml = reste >= 0
+    ? `<b class="ok">Reste ${reste.toLocaleString("fr-FR")} kcal</b>`
+    : `<b class="warn">Budget dépassé de ${(-reste).toLocaleString("fr-FR")} kcal</b>`;
+  const budgetNote = b.budgetPlancher
+    ? "limité à ton métabolisme de base par sécurité"
     : act.sport > 0
-      ? `Budget ajusté grâce au sport : +${Math.round(act.sport)} kcal`
+      ? `dont +${Math.round(act.sport)} kcal grâce au sport`
       : "";
+  $("#budget-note").innerHTML = resteHtml + (budgetNote ? ` · ${budgetNote}` : "");
 
   // Barre "Déficit du jour" : progression vers l'objectif (réglable dans Profil, plafonné)
   const deficitPct = Math.max(0, Math.min(100, (deficit / objectif) * 100));
@@ -2473,12 +2725,14 @@ function renderBilan7() {
 
   // Les barres partagent une même échelle : le plus gros écart de la semaine fait toute la largeur.
   const echelle = Math.max(1, ...complets.map((l) => Math.abs(l.b.deficit)));
-  $("#bilan7-list").innerHTML = lignes.map(({ d, b }, i) => {
+  $("#bilan7-list").innerHTML = lignes.map(({ ds, d, b }, i) => {
     const jour = i === 0 ? "Hier" : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
     const sport = b.act.sport > 0 ? ` · sport ${Math.round(b.act.sport)}` : "";
     const fiable = b.complet && !b.partiel;
     const classe = fiable ? (b.deficit >= 0 ? "ok" : "warn") : "incomplet";
-    const val = !b.complet ? "incomplet" : b.partiel ? "partiel ?" : `${b.deficit >= 0 ? "−" : "+"}${Math.abs(Math.round(b.deficit))}`;
+    // Un jour incomplet ou partiel se complète d'un tap : il ouvre la saisie Nutrition sur ce jour.
+    const val = fiable ? `${b.deficit >= 0 ? "−" : "+"}${Math.abs(Math.round(b.deficit))}`
+      : `<button type="button" class="b7-fill" data-date="${ds}" aria-label="Compléter les calories de ${jour.toLowerCase()}">${b.complet ? "partiel ?" : "incomplet"}</button>`;
     const largeur = fiable ? Math.max(4, (Math.abs(b.deficit) / echelle) * 100) : 0;
     return `<li>
       <span class="b7-jour">${jour}</span>
@@ -2488,6 +2742,15 @@ function renderBilan7() {
     </li>`;
   }).join("");
 }
+
+$("#bilan7-list").addEventListener("click", (e) => {
+  const btn = e.target.closest(".b7-fill");
+  if (!btn) return;
+  $("#nutrition-date").value = btn.dataset.date;
+  remplirSaisieNutrition();
+  goToTab("nutrition");
+  $("#nutrition-calories").focus();
+});
 
 function renderJourney() {
   const objectif = poidsObjectif();
@@ -2695,6 +2958,8 @@ function formatDate(dStr) {
 async function refreshAll() {
   await loadPoids();
   await Promise.all([loadSeancesSemaine(), loadSeancesJour(), loadHistoJours(), loadReprises()]);
+  await majCorrection();
+  bornerChampsDate();
   renderProfilHint();
   renderPoidsList();
   renderWeightChart();

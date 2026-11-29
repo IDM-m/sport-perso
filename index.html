@@ -176,8 +176,10 @@
             <span class="legend-item"><span class="dot dot-meta"></span>Métabolisme <b id="leg-meta">0</b></span>
             <span class="legend-item"><span class="dot dot-marche"></span>Marche <b id="leg-marche">0</b></span>
             <span class="legend-item"><span class="dot dot-sport"></span>Sport (muscu + cardio) <b id="leg-sport">0</b></span>
+            <span class="legend-item" id="leg-corr-item" hidden><span class="dot dot-corr"></span>Correction mesurée <b id="leg-corr">0</b></span>
           </div>
           <p class="cal-bar-note" id="brule-note"></p>
+          <p class="cal-bar-note tdee-note"><span id="tdee-note"></span> <button type="button" class="link-inline" id="tdee-annuler" hidden>Annuler</button></p>
         </div>
 
         <div class="cal-bar-block">
@@ -232,6 +234,7 @@
           <h3 class="card-label">Arrivée estimée</h3>
           <p class="eta-big" id="eta-value">—</p>
           <p class="eta-sub" id="eta-sub">Pas encore assez de données</p>
+          <p class="eta-sub eta-verdict" id="eta-verdict" hidden></p>
         </div>
       </div>
 
@@ -241,6 +244,11 @@
           <span class="card-head-sub" id="chart-head-range"></span>
         </div>
         <canvas id="chart-poids" height="140"></canvas>
+        <div class="chart-stats" id="chart-stats" hidden>
+          <div><small>Départ</small><b id="cs-depart">—</b></div>
+          <div><small>Actuel</small><b id="cs-actuel">—</b></div>
+          <div><small>Variation</small><b id="cs-variation">—</b></div>
+        </div>
         <p class="chart-projection-note" id="projection-note"></p>
       </div>
 
@@ -396,7 +404,10 @@
     <!-- ---------- POIDS ---------- -->
     <section id="view-poids" class="view" role="tabpanel" aria-labelledby="tab-poids" tabindex="0">
       <div class="card">
-        <h3 class="card-label">Ajouter une pesée</h3>
+        <div class="card-head-row">
+          <h3 class="card-label">Ajouter une pesée</h3>
+          <input type="date" id="poids-date" class="date-mini" aria-label="Date de la pesée">
+        </div>
         <div class="inline-form">
           <input type="text" id="poids-input" placeholder="ex: 111,4" inputmode="decimal" enterkeyhint="done" autocomplete="off">
           <span class="unit-suffix">kg</span>
@@ -438,12 +449,20 @@
         </div>
       </div>
       <div class="card">
-        <h3 class="card-label">Saisie / correction manuelle</h3>
+        <div class="card-head-row">
+          <h3 class="card-label">Saisie manuelle</h3>
+          <input type="date" id="nutrition-date" class="date-mini" aria-label="Jour à saisir">
+        </div>
         <p class="card-head-sub">Se remplit automatiquement chaque soir via le raccourci iOS (voir Profil). Sans raccourci, ou pour corriger, saisis tes valeurs ici : seuls les champs remplis sont enregistrés, un champ vide ne touche à rien.</p>
         <div class="inline-form-stack">
           <div class="inline-form">
             <input type="number" id="nutrition-calories" step="1" placeholder="Calories">
             <span class="unit-suffix">kcal</span>
+          </div>
+          <div class="kcal-rapide" id="kcal-rapide" role="group" aria-label="Ajouter des calories au total">
+            <button type="button" data-kcal="100">+100</button>
+            <button type="button" data-kcal="250">+250</button>
+            <button type="button" data-kcal="500">+500</button>
           </div>
           <div class="inline-form">
             <input type="number" id="nutrition-proteines" step="1" placeholder="Protéines (optionnel)">

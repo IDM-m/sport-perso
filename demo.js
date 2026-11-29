@@ -157,9 +157,10 @@ function genererDonneesDemo() {
     record(seance, null, "calories_seance", seance.calories_brulees);
   }
 
-  // Nutrition et activité des 14 derniers jours, comme si le raccourci iOS tournait chaque soir.
+  // Nutrition et activité des 5 dernières semaines, comme si le raccourci iOS tournait chaque soir
+  // (assez pour que la dépense réelle mesurée sur 28 jours soit calculée).
   // Il y a 4 jours : rien de saisi (jour « incomplet ») ; il y a 6 jours : un écart.
-  for (let d = 0; d <= 13; d++) {
+  for (let d = 0; d <= 34; d++) {
     const date = demoDateStr(jourJ(d));
     const pc = poidsCorps(d);
     const sport = db.seances.filter((s) => s.date === date).reduce((t, s) => t + s.calories_brulees, 0);
