@@ -48,7 +48,6 @@ const DEMO_MUSCU = {
     ["Développé Arnold", 3, 10, 16, 20, 2, 90], ["Dips au corps", 3, 8, 0, 0, 1, 90], ["Oiseau haltères", 3, 12, 8, 10, 1, 60],
   ],
 };
-const DEMO_CIRCUIT = { tours: 4, reposExo: 15, reposTour: 60, exos: [["Burpees", 12], ["Pompes", 15], ["Corde ondulatoire", 30]] };
 
 // Générateur pseudo-aléatoire à graine fixe : la même démo pour tout le monde.
 function demoAleatoire(graine) {
@@ -107,7 +106,7 @@ function genererDonneesDemo() {
 
     // La séance du jour reste à faire : c'est elle que la démo propose de lancer.
     if (d === 0) continue;
-    const programme = { 1: "push", 2: "cardio", 4: "pull", 5: "circuit", 6: "haut" }[jour.getDay() || 7];
+    const programme = { 1: "push", 2: "cardio", 4: "pull", 5: "cardio", 6: "haut" }[jour.getDay() || 7];
     if (!programme || random() < 0.08) continue; // quelques séances sautées, comme en vrai
 
     const seance = { id: id("s"), user_id: U, date, statut: "faite", created_at: ts, notes: null, volume_kg: 0 };
@@ -123,19 +122,7 @@ function genererDonneesDemo() {
     }
 
     let cal = 0, duree = 0, volume = 0, num = 0;
-    if (programme === "circuit") {
-      for (let t = 0; t < DEMO_CIRCUIT.tours; t++) {
-        for (const [nom, reps] of DEMO_CIRCUIT.exos) {
-          const ex = exo(nom);
-          db.series.push({ id: id("se"), seance_id: seance.id, exercice_id: ex.id, numero_serie: ++num, repetitions: reps, poids_kg: null, pause_sec: DEMO_CIRCUIT.reposExo, created_at: ts });
-          const min = (reps * 3 + DEMO_CIRCUIT.reposExo) / 60;
-          cal += KCAL(ex.met, pc, min); duree += min;
-        }
-      }
-      const reposTours = DEMO_CIRCUIT.reposTour * (DEMO_CIRCUIT.tours - 1) / 60;
-      cal += KCAL(1.5, pc, reposTours); duree += reposTours;
-      Object.assign(seance, { type: "cardio", notes: "circuit" });
-    } else {
+    {
       // Musculation : charges en progression régulière sur les 10 semaines.
       for (const [nom, nb, repsBase, c0, c1, pas, pause] of DEMO_MUSCU[programme]) {
         const ex = exo(nom);
@@ -187,10 +174,7 @@ function genererDonneesDemo() {
     { id: id("pj"), user_id: U, jour: 2, nom: "Cardio", orientation: "Endurance", muscu: [], cardio: { type: "cardio", exercice_id: exo("Course").id, duree: 30 } },
     { id: id("pj"), user_id: U, jour: 3, nom: "Repos", orientation: null, muscu: [], cardio: repos },
     { id: id("pj"), user_id: U, jour: 4, nom: "Pull", orientation: "Force", muscu: series("pull"), cardio: { type: "cardio", exercice_id: exo("Marche").id, duree: 15 } },
-    { id: id("pj"), user_id: U, jour: 5, nom: "Circuit", orientation: "Cardio", muscu: [], cardio: {
-      type: "circuit", nom: "Circuit · 4 tours", rounds: DEMO_CIRCUIT.tours, repos_exo: DEMO_CIRCUIT.reposExo, repos_tour: DEMO_CIRCUIT.reposTour,
-      exos: DEMO_CIRCUIT.exos.map(([nom, reps]) => ({ exercice_id: exo(nom).id, reps })),
-    } },
+    { id: id("pj"), user_id: U, jour: 5, nom: "Cardio", orientation: "Endurance", muscu: [], cardio: { type: "cardio", exercice_id: exo("Corde à sauter").id, duree: 20 } },
     { id: id("pj"), user_id: U, jour: 6, nom: "Haut du corps", orientation: "Volume", muscu: series("haut"), cardio: repos },
     { id: id("pj"), user_id: U, jour: 7, nom: "Repos", orientation: null, muscu: [], cardio: repos },
   );
@@ -210,7 +194,7 @@ function creerClientDemo() {
     series: { seances: ["un", "seances", "seance_id"], exercices: ["un", "exercices", "exercice_id"] },
     seances: { series: ["plusieurs", "series", "seance_id"] },
   };
-  const CLES_UPSERT = { profil: ["user_id"], poids: ["user_id", "date"], nutrition_jour: ["user_id", "date"], activite_jour: ["user_id", "date"] };
+  const CLES_UPSERT = { profil: ["user_id"], poids: ["user_id", "date"], nutrition_jour: ["user_id", "date"], activite_jour: ["user_id", "date"], mensurations: ["user_id", "date"], programme_jours: ["user_id", "jour"] };
   const SANS_USER_ID = ["series"];
 
   class Requete {
@@ -310,7 +294,22 @@ function creerClientDemo() {
   const session = { user: DEMO_USER };
   return {
     from: (table) => new Requete(table),
-    rpc: async () => ({ data: null, error: null }), // init_exercices : catalogue déjà copié
+    // init_exercices : catalogue déjà copié. enregistrer_seance : même logique qu'en base.
+    rpc: async (nom, args) => {
+      if (nom !== "enregistrer_seance") return { data: null, error: null };
+      const { series = [], records = [], ...seance } = args.p;
+      const t = (db.seances ||= []);
+      if (t.some((s) => s.id === seance.id)) return { data: false, error: null };
+      const ts = new Date().toISOString();
+      t.push({ user_id: DEMO_USER.id, statut: "faite", volume_kg: 0, notes: null, created_at: ts, ...seance });
+      series.forEach((s, i) => db.series.push({ ...s, id: nouvelId(), seance_id: seance.id, numero_serie: i + 1, created_at: ts }));
+      for (const r of records) {
+        const battu = !db.records.some((x) => x.type_record === r.type_record && (x.exercice_id ?? null) === (r.exercice_id ?? null)
+          && (x.valeur > r.valeur || (x.valeur === r.valeur && (r.reps == null || (x.reps ?? 0) >= r.reps))));
+        if (battu) db.records.push({ reps: null, ...r, id: nouvelId(), user_id: DEMO_USER.id, date: seance.date, seance_id: seance.id, created_at: ts });
+      }
+      return { data: true, error: null };
+    },
     auth: {
       getSession: async () => ({ data: { session }, error: null }),
       getUser: async () => ({ data: { user: DEMO_USER }, error: null }),

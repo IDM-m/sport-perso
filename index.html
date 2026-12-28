@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sport</title>
 <meta name="theme-color" content="#0B0F0E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://robrtprxqqmlzogymrps.supabase.co https://search.openfoodfacts.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="Programme de la semaine, saisie des séances, poids et bilan calorique.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -17,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="extras.css">
 </head>
 <body>
 
@@ -38,6 +40,7 @@
   <symbol id="i-plate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol>
   <symbol id="i-steps" viewBox="0 0 24 24"><path d="M7 3.5c1.7 0 2.7 1.8 2.7 4.5S8.8 13 7.3 13 4.5 10.9 4.5 8.4 5.4 3.5 7 3.5zM5 16.5l4.2-.7.4 2.4a2.1 2.1 0 0 1-4.2.7zM17 7c1.6 0 2.5 2.5 2.5 5s-1.2 4.4-2.6 4.4-2.7-2-2.7-4.5S15.4 7 17 7zM19.1 19.6l-4.2-.7-.4 2.3a2.1 2.1 0 0 0 4.2.8z"/></symbol>
   <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M7 8v3.5M11 8v4.5M15 8v3.5"/></symbol>
   <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5c3.2 3.8 6 7.2 6 10.6a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-10.6z"/></symbol>
 </svg>
 
@@ -74,6 +77,7 @@
 <div id="app" class="app" hidden>
 
   <header class="topbar">
+    <h1 class="sr-only">Sport : suivi de la perte de poids</h1>
     <div class="topbar-brand">
       <span class="topbar-num" id="hdr-poids-actuel">—</span>
       <span class="topbar-sep">/</span>
@@ -86,22 +90,30 @@
       <button class="tab-btn" id="tab-poids" data-tab="poids" role="tab" aria-selected="false" aria-controls="view-poids"><svg class="ico" aria-hidden="true"><use href="#i-scale"/></svg>Poids</button>
       <button class="tab-btn" id="tab-nutrition" data-tab="nutrition" role="tab" aria-selected="false" aria-controls="view-nutrition"><svg class="ico" aria-hidden="true"><use href="#i-apple"/></svg>Nutrition</button>
       <button class="tab-btn" id="tab-historique" data-tab="historique" role="tab" aria-selected="false" aria-controls="view-historique"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>Historique</button>
-      <button class="tab-btn" id="tab-force" data-tab="force" role="tab" aria-selected="false" aria-controls="view-force"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg>Force</button>
+      <button class="tab-btn" id="tab-force" data-tab="force" role="tab" aria-selected="false" aria-controls="view-force"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg>Progrès</button>
+      <button class="tab-btn" id="tab-corps" data-tab="corps" role="tab" aria-selected="false" aria-controls="view-corps"><svg class="ico" aria-hidden="true"><use href="#i-ruler"/></svg>Corps</button>
       <button class="tab-btn" id="tab-profil" data-tab="profil" role="tab" aria-selected="false" aria-controls="view-profil"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>Profil</button>
     </nav>
     <button id="install-btn" class="icon-btn install-btn" type="button" title="Installer l'application" aria-label="Installer l'application" hidden><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg><span>Installer</span></button>
     <button id="logout-btn" class="icon-btn" title="Se déconnecter" aria-label="Se déconnecter"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button>
   </header>
 
-  <div id="demo-banner" class="demo-banner" hidden>
+  <div id="demo-banner" class="demo-banner" role="region" aria-label="Mode démo" hidden>
     <span><b>Démo</b> · données fictives. Tout est modifiable, rien n'est enregistré : recharger la page repart de zéro.</span>
     <button type="button" id="demo-exit" class="demo-exit">Quitter la démo</button>
+  </div>
+
+  <div id="outbox-banner" class="outbox-banner" role="status" hidden>
+    <span id="outbox-texte"></span>
+    <button type="button" id="outbox-retry" class="demo-exit">Réessayer</button>
+    <button type="button" class="link-btn" id="outbox-jeter" hidden>Abandonner</button>
   </div>
 
   <main class="views">
 
     <!-- ---------- DASHBOARD ---------- -->
     <section id="view-dashboard" class="view is-active" role="tabpanel" aria-labelledby="tab-dashboard" tabindex="0">
+      <h2 class="sr-only">Accueil</h2>
 
       <!-- Affiché tant que le profil ne permet pas les calculs (nouveau compte) -->
       <div class="card profil-hint" id="profil-hint" hidden>
@@ -132,6 +144,7 @@
           </div>
         </div>
         <p class="hero-note" id="deficit-note"></p>
+        <p class="hero-note sync-alerte" id="sync-alerte" hidden></p>
         <button type="button" class="hero-seance" id="hero-seance" hidden>
           <span class="hero-seance-ico"><svg class="ico" aria-hidden="true"><use href="#i-dumbbell"/></svg></span>
           <span class="hero-seance-txt"><small id="hero-seance-label">Séance du jour</small><b id="hero-seance-nom"></b><span class="hero-seance-meta" id="hero-seance-meta"></span></span>
@@ -156,10 +169,27 @@
         </div>
       </div>
 
+      <div class="card weight-chart-card">
+        <div class="card-head">
+          <h3 class="card-label">Évolution du poids</h3>
+          <span class="card-head-sub" id="chart-head-range"></span>
+        </div>
+        <canvas id="chart-poids" height="140"></canvas>
+        <div class="chart-stats" id="chart-stats" hidden>
+          <div><small>Départ</small><b id="cs-depart">—</b></div>
+          <div><small>Actuel</small><b id="cs-actuel">—</b></div>
+          <div><small>Variation</small><b id="cs-variation">—</b></div>
+        </div>
+        <p class="chart-projection-note" id="projection-note"></p>
+      </div>
+
+      <details class="plus-details">
+        <summary>Voir plus de détails</summary>
+
       <div class="card calories-card">
         <div class="card-head">
-          <h3 class="card-label">Détail des calories</h3>
-          <span class="card-head-sub">Métabolisme, marche et sport, face au consommé</span>
+          <h3 class="card-label">Calories</h3>
+          <span class="card-head-sub">Ce que tu brûles, ce que tu manges, et la tendance sur 7 jours</span>
         </div>
 
         <div class="cal-bar-block">
@@ -193,75 +223,41 @@
           <p class="cal-bar-note" id="budget-note"></p>
         </div>
 
-      </div>
-
-      <div class="card bilan7-card">
-        <div class="card-head">
-          <h3 class="card-label">7 derniers jours</h3>
-          <span class="card-head-sub">Seuls les jours où le consommé est connu comptent</span>
-        </div>
-        <p class="eta-big" id="bilan7-moyenne">—</p>
-        <p class="eta-sub" id="bilan7-sub"></p>
-        <ul class="bilan7-list" id="bilan7-list"></ul>
-      </div>
-
-      <div class="card hydra-card">
-        <div class="card-head">
-          <h3 class="card-label">Hydratation</h3>
-          <span class="card-head-sub">Objectif ajusté à ton activité du jour</span>
-        </div>
-        <div class="cal-bar-block">
+        <div class="bilan7">
           <div class="cal-bar-head">
-            <span>Bu aujourd'hui</span>
-            <b><span id="hydra-value">0</span> / <span id="hydra-objectif">0</span> L</b>
+            <span>Sur les 7 derniers jours</span>
+            <small class="card-head-sub">jours où le consommé est connu</small>
           </div>
-          <div class="cal-bar-track">
-            <div class="cal-bar-seg cal-seg-eau" id="hydra-seg"></div>
-          </div>
-          <p class="cal-bar-note" id="hydra-note"></p>
+          <p class="eta-big" id="bilan7-moyenne">—</p>
+          <p class="eta-sub" id="bilan7-sub"></p>
+          <ul class="bilan7-list" id="bilan7-list"></ul>
         </div>
       </div>
 
-      <div class="grid-top">
-        <div class="card streak-card">
-          <h3 class="card-label">Séances cette semaine</h3>
-          <div class="streak-dots" id="streak-dots"></div>
-          <p class="streak-count"><span id="streak-fait">0</span> / <span id="streak-objectif">6</span> faites<span class="streak-vol" id="streak-volume"></span></p>
-          <p class="streak-sub" id="streak-message">Continue comme ça.</p>
-        </div>
-
-        <div class="card eta-card">
-          <h3 class="card-label">Arrivée estimée</h3>
-          <p class="eta-big" id="eta-value">—</p>
-          <p class="eta-sub" id="eta-sub">Pas encore assez de données</p>
-          <p class="eta-sub eta-verdict" id="eta-verdict" hidden></p>
-        </div>
-      </div>
-
-      <div class="card weight-chart-card">
+      <div class="card streak-card" id="coach-card">
         <div class="card-head">
-          <h3 class="card-label">Évolution du poids</h3>
-          <span class="card-head-sub" id="chart-head-range"></span>
+          <h3 class="card-label">Ta semaine</h3>
+          <span class="card-head-sub">Séances, poids, calories et protéines sur 7 jours</span>
         </div>
-        <canvas id="chart-poids" height="140"></canvas>
-        <div class="chart-stats" id="chart-stats" hidden>
-          <div><small>Départ</small><b id="cs-depart">—</b></div>
-          <div><small>Actuel</small><b id="cs-actuel">—</b></div>
-          <div><small>Variation</small><b id="cs-variation">—</b></div>
-        </div>
-        <p class="chart-projection-note" id="projection-note"></p>
+        <div class="streak-dots" id="streak-dots"></div>
+        <p class="streak-count"><span id="streak-fait">0</span> / <span id="streak-objectif">6</span> faites<span class="streak-vol" id="streak-volume"></span></p>
+        <p class="streak-sub" id="streak-message">Continue comme ça.</p>
+        <ul id="coach-list" class="coach-list" hidden></ul>
       </div>
 
-      <div class="card">
-        <h3 class="card-label">Derniers records</h3>
-        <ul id="pr-list" class="pr-list">
-          <li class="empty-row">Aucun record pour l'instant.</li>
-        </ul>
+      <div class="card eta-card">
+        <h3 class="card-label">Arrivée estimée</h3>
+        <p class="eta-big" id="eta-value">—</p>
+        <p class="eta-sub" id="eta-sub">Pas encore assez de données</p>
+        <p class="eta-sub eta-verdict" id="eta-verdict" hidden></p>
       </div>
+
+      </details>
     </section>
 
     <!-- ---------- SÉANCE ---------- -->
     <section id="view-seance" class="view" role="tabpanel" aria-labelledby="tab-seance" tabindex="0">
+      <h2 class="sr-only">Séance</h2>
       <!-- SÉANCE DU JOUR (programme de la semaine, s'il y en a un) -->
       <div id="programme-jour" class="card programme-jour" hidden>
         <p id="programme-label" class="card-eyebrow">Aujourd'hui</p>
@@ -281,7 +277,11 @@
       </div>
 
       <div class="card" id="seance-form-card">
-        <h3 class="card-label">Nouvelle séance</h3>
+        <div class="card-head-row">
+          <h3 class="card-label">Nouvelle séance</h3>
+          <input type="date" id="seance-date" class="date-mini" aria-label="Date de la séance">
+        </div>
+        <button type="button" id="salle-ouvrir" class="btn btn-salle btn-block">▶ Mode salle</button>
         <div class="seance-type-toggle">
           <button class="toggle-btn is-active" data-type="cardio">Cardio</button>
           <button class="toggle-btn" data-type="programme">Programme</button>
@@ -349,30 +349,13 @@
         <div id="form-programme" class="seance-form" hidden>
           <p class="card-head-sub">Choisis ta séance : tous les exercices et toutes les séries arrivent d'un coup, tu n'as plus qu'à noter tes charges et tes reps.</p>
           <div id="programme-choix" class="programme-choix"></div>
-        </div>
-
-        <!-- CIRCUIT FORM (ouvert depuis le programme : « Charger le circuit ») -->
-        <div id="form-circuit" class="seance-form" hidden>
-          <p class="card-head-sub">Enchaîne plusieurs exercices sur plusieurs tours (ex: burpees → pompes → planche).</p>
-          <div id="circuit-blocks" class="exo-blocks"></div>
-          <select id="circuit-add-exercice-select" class="add-exo-select" aria-label="Ajouter un exercice au circuit"></select>
-          <label class="field">
-            <span>Tours (rounds)</span>
-            <input type="number" id="circuit-rounds" min="1" step="1" value="3" inputmode="numeric">
-          </label>
-          <div class="circuit-rest-row">
-            <label class="field"><span>Repos entre exos (s)</span><input type="number" id="circuit-repos-exo" min="0" step="5" value="15" inputmode="numeric"></label>
-            <label class="field"><span>Repos entre tours (s)</span><input type="number" id="circuit-repos-tour" min="0" step="5" value="60" inputmode="numeric"></label>
-          </div>
-          <div class="calc-preview">
-            <span>Calories estimées (circuit)</span>
-            <b id="circuit-calc" aria-live="polite">0 kcal</b>
-          </div>
-          <button id="circuit-save" class="btn btn-primary btn-block">Enregistrer la séance</button>
+          <button type="button" id="prog-editer" class="btn btn-ghost btn-block">Modifier mon programme</button>
         </div>
 
         <!-- MUSCU FORM -->
         <div id="form-muscu" class="seance-form" hidden>
+          <details class="plus-details">
+            <summary>Reprendre une séance ou un modèle</summary>
           <div id="muscu-reprises" class="reprises" hidden>
             <span class="reprises-label">Reprendre une séance</span>
             <div id="muscu-reprises-chips" class="reprises-chips"></div>
@@ -381,6 +364,8 @@
             <select id="muscu-template-select" aria-label="Charger un modèle de séance"><option value="">Charger un modèle…</option></select>
             <button id="muscu-template-delete" class="icon-btn" type="button" title="Supprimer le modèle sélectionné" aria-label="Supprimer le modèle sélectionné">🗑</button>
           </div>
+            <button id="muscu-template-save" class="btn btn-ghost btn-block" type="button">Enregistrer comme modèle</button>
+          </details>
           <div id="muscu-series-list" class="exo-blocks"></div>
           <select id="muscu-add-exercice-select" class="add-exo-select" aria-label="Ajouter un exercice à la séance"></select>
           <button id="muscu-clear" class="link-btn muscu-clear" type="button" hidden>Vider la séance</button>
@@ -388,7 +373,6 @@
             <span>Séance estimée</span>
             <b id="muscu-calc" aria-live="polite">0 kcal</b>
           </div>
-          <button id="muscu-template-save" class="btn btn-ghost btn-block" type="button">Enregistrer comme modèle</button>
           <button id="muscu-save" class="btn btn-primary btn-block">Enregistrer la séance</button>
         </div>
       </div>
@@ -403,6 +387,7 @@
 
     <!-- ---------- POIDS ---------- -->
     <section id="view-poids" class="view" role="tabpanel" aria-labelledby="tab-poids" tabindex="0">
+      <h2 class="sr-only">Poids</h2>
       <div class="card">
         <div class="card-head-row">
           <h3 class="card-label">Ajouter une pesée</h3>
@@ -417,12 +402,14 @@
       </div>
       <div class="card">
         <h3 class="card-label">Historique des pesées</h3>
-        <ul id="poids-list" class="data-list"></ul>
+        <ul id="poids-list" class="data-list courte"></ul>
+        <button type="button" class="btn btn-ghost btn-block voir-plus" data-plus="Voir les pesées plus anciennes" aria-expanded="false">Voir les pesées plus anciennes</button>
       </div>
     </section>
 
     <!-- ---------- NUTRITION ---------- -->
     <section id="view-nutrition" class="view" role="tabpanel" aria-labelledby="tab-nutrition" tabindex="0">
+      <h2 class="sr-only">Nutrition</h2>
       <div class="card">
         <h3 class="card-label">Aujourd'hui</h3>
         <div id="nutrition-today"></div>
@@ -448,6 +435,34 @@
           <p class="cal-bar-note hydra-detail" id="nutri-hydra-detail"></p>
         </div>
       </div>
+      <p class="reste-jour" id="reste-jour" hidden></p>
+      <div class="card">
+        <h3 class="card-label">Chercher un aliment</h3>
+        <div class="input-row">
+          <input type="search" id="al-nom" placeholder="ex : skyr, riz cuit, poulet" aria-label="Nom de l'aliment" autocomplete="off">
+          <button type="button" id="al-chercher" class="btn btn-primary">Chercher</button>
+        </div>
+        <div id="cb-resultat" class="cb-resultat" hidden></div>
+        <div id="al-liste" class="al-liste" aria-live="polite"></div>
+        <div id="al-recents" class="al-liste"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-label">Repas favoris</h3>
+          <span class="card-head-sub">Un tap l'ajoute au jour choisi</span>
+        </div>
+        <ul id="fav-liste" class="fav-liste"></ul>
+        <form id="fav-form" class="fav-form">
+          <input type="text" id="fav-nom" placeholder="Nom du repas" aria-label="Nom du repas" maxlength="80" required>
+          <input type="number" id="fav-kcal" placeholder="kcal" aria-label="Calories" min="0" max="10000" required>
+          <input type="number" id="fav-prot" placeholder="prot. g" aria-label="Protéines en grammes" min="0" max="1000">
+          <button type="submit" class="btn btn-ghost">Ajouter</button>
+        </form>
+      </div>
+
+      <details class="plus-details">
+        <summary>Saisie à la main</summary>
+
       <div class="card">
         <div class="card-head-row">
           <h3 class="card-label">Saisie manuelle</h3>
@@ -475,38 +490,26 @@
           <button id="nutrition-save" class="btn btn-primary btn-block">Enregistrer</button>
         </div>
       </div>
+      </details>
     </section>
 
     <!-- ---------- HISTORIQUE ---------- -->
     <section id="view-historique" class="view" role="tabpanel" aria-labelledby="tab-historique" tabindex="0">
-      <div class="card">
-        <div class="card-head">
-          <h3 class="card-label">Régularité</h3>
-          <span class="card-head-sub">Les 12 dernières semaines, une case par jour</span>
-        </div>
-        <div id="heatmap" class="heatmap"></div>
-        <div class="heatmap-legend">
-          <span>Moins</span>
-          <span class="dot hm-0"></span>
-          <span class="dot hm-1"></span>
-          <span class="dot hm-2"></span>
-          <span class="dot hm-3"></span>
-          <span>Plus</span>
-        </div>
-      </div>
-
+      <h2 class="sr-only">Historique</h2>
       <div class="card">
         <h3 class="card-label">Séances passées</h3>
-        <ul id="histo-seances" class="seance-list histo-list">
+        <ul id="histo-seances" class="seance-list histo-list courte">
           <li class="empty-row">Aucune séance enregistrée.</li>
         </ul>
+        <button type="button" class="btn btn-ghost btn-block voir-plus" data-plus="Voir les séances plus anciennes" aria-expanded="false">Voir les séances plus anciennes</button>
       </div>
     </section>
 
     <!-- ---------- FORCE ---------- -->
     <section id="view-force" class="view" role="tabpanel" aria-labelledby="tab-force" tabindex="0">
+      <h2 class="sr-only">Progrès</h2>
       <div class="card">
-        <h3 class="card-label">Progression de force</h3>
+        <h3 class="card-label">Progression par exercice</h3>
         <label class="field">
           <span>Exercice</span>
           <select id="force-exercice"></select>
@@ -517,10 +520,103 @@
         <canvas id="chart-force" height="100"></canvas>
         <p class="cal-bar-note">Charge max et 1RM estimé (Epley) sur l'axe de gauche, tonnage de la séance sur l'axe de droite.</p>
       </div>
+
+      <div class="card">
+        <h3 class="card-label">Derniers records</h3>
+        <ul id="pr-list" class="pr-list">
+          <li class="empty-row">Aucun record pour l'instant.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ---------- CORPS ---------- -->
+    <section id="view-corps" class="view" role="tabpanel" aria-labelledby="tab-corps" tabindex="0">
+      <h2 class="sr-only">Corps</h2>
+      <div class="card">
+        <h3 class="card-label">Mon corps en 3D</h3>
+        <div id="corps3d" class="corps3d" role="slider" tabindex="0" aria-roledescription="vue 3D" aria-label="Ton corps en 3D" aria-valuemin="0" aria-valuemax="359" aria-valuenow="20" aria-valuetext="De face" aria-describedby="corps3d-desc">
+          <p id="corps3d-desc" class="sr-only"></p>
+          <div id="corps3d-cote" class="c3d-cote" hidden><span>Début<b id="c3d-cote-avant"></b></span><span>Maintenant<b id="c3d-cote-apres"></b></span></div>
+          <div id="corps3d-info" class="c3d-info" role="status" hidden></div>
+          <div id="corps3d-survol" class="c3d-survol" aria-hidden="true" hidden></div>
+          <button type="button" id="corps3d-dezoom" class="c3d-dezoom" hidden>Vue entière</button>
+        </div>
+        <div class="corps3d-barre">
+          <div id="corps3d-vues" class="corps3d-vues">
+            <button type="button" data-angle="0">Face</button>
+            <button type="button" data-angle="1.5708">Profil</button>
+            <button type="button" data-angle="3.1416">Dos</button>
+          </div>
+        </div>
+        <div id="corps3d-noms" class="corps3d-noms" aria-label="Muscles : survole un nom pour le voir, touche-le pour le détail"></div>
+        <div class="corps3d-options">
+          <label class="field"><span>Couleurs</span><select id="corps3d-couleur"><option value="peau">Peau</option><option value="muscles">Muscles travaillés (7 jours)</option><option value="perte">Où j'ai perdu</option></select></label>
+          <label class="field"><span>Comparer</span><select id="corps3d-superposer"><option value="">Rien</option><option value="debut">Mon corps du début</option><option value="objectif">Mon corps à l'objectif</option><option value="cote">Début et maintenant côte à côte</option></select></label>
+          <label class="field"><span>Pose</span><select id="corps3d-pose"><option value="repos">Détendu</option><option value="long">Bras le long du corps</option><option value="hanches">Mains sur les hanches</option><option value="biceps">Biceps contractés</option></select></label>
+          <label class="field"><span>Ambiance</span><select id="corps3d-ambiance"><option value="studio">Studio</option><option value="salle">Salle de sport</option><option value="spot">Projecteur</option></select></label>
+        </div>
+        <div id="corps3d-voyage" class="corps3d-voyage" hidden>
+          <div class="voyage-tete"><span>Avant, maintenant, après</span><b><span id="corps3d-temps-date">Aujourd'hui</span> · <span id="corps3d-temps-poids"></span></b></div>
+          <input type="range" id="corps3d-temps" min="0" max="100" value="100" step="1" aria-label="Date du corps affiché, de la première pesée à dans 3 mois">
+          <div class="voyage-bornes"><span id="corps3d-temps-debut"></span><span id="corps3d-temps-ici">Aujourd'hui</span><span>+3 mois</span></div>
+        </div>
+        <ul id="corps3d-muscles-liste" class="muscles-liste" hidden></ul>
+        <div id="corps3d-cadres" class="corps3d-vues corps3d-cadres">
+          <button type="button" data-cadre="tout" aria-pressed="true">Corps entier</button>
+          <button type="button" data-cadre="torse" aria-pressed="false">Torse</button>
+          <button type="button" data-cadre="visage" aria-pressed="false">Visage</button>
+        </div>
+        <div class="corps3d-apparence">
+          <label class="field"><span>Teint</span><select id="app-teint"><option value="0">Très clair</option><option value="1">Clair</option><option value="2">Mat</option><option value="3">Foncé</option><option value="4">Très foncé</option></select></label>
+          <label class="field"><span>Cheveux</span><select id="app-coupe"><option value="rase">Rasés</option><option value="court">Courts</option><option value="volume">Volume</option></select></label>
+          <label class="field"><span>Couleur</span><select id="app-couleur"><option value="0">Noir</option><option value="1">Brun</option><option value="2">Châtain</option><option value="3">Blond</option></select></label>
+        </div>
+        <p class="cal-bar-note" id="corps3d-note"></p>
+      </div>
+      <div class="card" id="compo-carte" hidden>
+        <h3 class="card-label">Graisse ou muscle ?</h3>
+        <div id="compo-chiffres" class="compo-chiffres"></div>
+        <ul id="compo-texte" class="coach-list compo-texte"></ul>
+        <p class="cal-bar-note">Estimation d'après ta taille, ton tour de taille et ton poids, à quelques points près. Regarde surtout la tendance.</p>
+      </div>
+      <div class="card">
+        <div class="card-head-row">
+          <h3 class="card-label">Mensurations</h3>
+          <input type="date" id="mens-date" class="date-mini" aria-label="Date des mesures">
+        </div>
+        <div class="mens-grille">
+          <label class="field"><span>Tour de taille (cm)</span><input type="text" id="mens-taille_cm" inputmode="decimal"></label>
+          <label class="field"><span>Hanches (cm)</span><input type="text" id="mens-hanches_cm" inputmode="decimal"></label>
+          <label class="field"><span>Poitrine (cm)</span><input type="text" id="mens-poitrine_cm" inputmode="decimal"></label>
+          <label class="field"><span>Bras (cm)</span><input type="text" id="mens-bras_cm" inputmode="decimal"></label>
+          <label class="field"><span>Cuisse (cm)</span><input type="text" id="mens-cuisse_cm" inputmode="decimal"></label>
+        </div>
+        <button type="button" id="mens-save" class="btn btn-primary btn-block">Enregistrer les mesures</button>
+      </div>
+
+      <details class="plus-details">
+        <summary>Courbe et photos</summary>
+
+      <div class="card">
+        <h3 class="card-label">Tour de taille et poids</h3>
+        <canvas id="chart-corps" height="140"></canvas>
+        <ul id="mens-liste" class="data-list"></ul>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-label">Photos</h3>
+          <span class="card-head-sub">Elles restent sur cet appareil, jamais envoyées. Si tu vides les données du navigateur, elles sont perdues.</span>
+        </div>
+        <label class="btn btn-ghost btn-block photo-btn">Ajouter une photo<input type="file" id="photo-input" accept="image/*" class="sr-only"></label>
+        <div id="photo-grille" class="photo-grille"></div>
+        <div id="photo-compare" class="photo-compare" hidden></div>
+      </div>
+      </details>
     </section>
 
     <!-- ---------- PROFIL ---------- -->
     <section id="view-profil" class="view" role="tabpanel" aria-labelledby="tab-profil" tabindex="0">
+      <h2 class="sr-only">Profil</h2>
       <div class="card">
         <h3 class="card-label">Ton profil</h3>
         <p class="card-head-sub">Sert à calculer ton métabolisme de base (BMR) pour le déficit calorique.</p>
@@ -549,9 +645,9 @@
         </label>
         <label class="field">
           <span>Objectif de déficit quotidien (kcal)</span>
-          <input type="number" id="profil-deficit" step="50" min="0" max="1000" value="500">
+          <input type="number" id="profil-deficit" step="50" min="0" value="500">
         </label>
-        <p class="card-head-sub field-note">Entre 300 et 750 kcal/j est soutenable. Plafonné à 1000 : au-delà, le budget tomberait sous ton métabolisme de base et l'objectif deviendrait inatteignable.</p>
+        <p class="card-head-sub field-note">Entre 300 et 750 kcal/j est soutenable.</p>
         <label class="field">
           <span>Séances par semaine</span>
           <input type="number" id="profil-seances" step="1" min="1" max="7" value="4">
@@ -568,6 +664,9 @@
         <button id="profil-save" class="btn btn-primary btn-block">Enregistrer</button>
         <p id="profil-saved" class="save-confirm" hidden>Profil enregistré.</p>
       </div>
+
+      <details class="plus-details">
+        <summary>Autres réglages</summary>
 
       <div class="card">
         <div class="card-head">
@@ -587,21 +686,26 @@
         </div>
         <p id="mdp-result" class="save-confirm" hidden></p>
       </div>
-
       <div class="card">
-        <h3 class="card-label">Synchronisation (raccourcis iOS)</h3>
-        <p class="card-head-sub">Cette clé identifie ton compte pour le raccourci iOS, qui envoie les données d'Apple Santé : pas, énergie active, et ce que ton app de nutrition y enregistre (calories, protéines, eau). Ne la partage pas.</p>
-        <div class="api-key-box" id="profil-api-key">—</div>
+        <div class="card-head">
+          <h3 class="card-label">Tes données</h3>
+          <span class="card-head-sub">Une copie complète, à garder chez toi</span>
+        </div>
+        <p class="cal-bar-note" id="sync-etat"></p>
+        <button type="button" id="export-json" class="btn btn-ghost btn-block">Exporter tout (JSON)</button>
+        <button type="button" id="export-csv" class="btn btn-ghost btn-block">Exporter les séries (Excel, CSV)</button>
       </div>
-
       <details class="card card-details">
         <summary>
           <span class="card-head">
-            <span class="card-label">Raccourci « Sync du jour »</span>
-            <span class="card-head-sub">Le pas-à-pas, à suivre une seule fois dans l'app Raccourcis</span>
+            <span class="card-label">Synchro iPhone (raccourci)</span>
+            <span class="card-head-sub">Ta clé et le pas-à-pas, à faire une seule fois</span>
           </span>
           <svg class="ico details-chev" aria-hidden="true"><use href="#i-chevron"/></svg>
         </summary>
+        <p class="card-head-sub">Cette clé identifie ton compte pour le raccourci iOS, qui envoie les données d'Apple Santé : pas, énergie active, et ce que ton app de nutrition y enregistre (calories, protéines, eau). Ne la partage pas.</p>
+        <div class="api-key-box" id="profil-api-key">—</div>
+
         <p class="card-head-sub">Un seul raccourci envoie chaque soir tes pas et ton énergie active <b>et</b> tes calories, protéines et eau, tous lus dans Apple Santé.</p>
 
         <p class="cal-bar-note">Prérequis : dans ton app de nutrition (Yazio, MyFitnessPal, Lifesum…), autoriser l'écriture vers <b>Apple Santé</b> de <b>Énergie alimentaire</b>, <b>Protéines</b> et <b>Eau</b>. Le raccourci lit l'app Santé, jamais l'app de nutrition directement : n'importe laquelle convient.</p>
@@ -657,6 +761,7 @@
         <button id="sc-test" class="btn btn-ghost btn-block" type="button">Tester la connexion (n'écrase aucune donnée)</button>
         <p id="sc-test-result" class="save-confirm" hidden></p>
       </details>
+      </details>
     </section>
 
   </main>
@@ -674,11 +779,12 @@
   <div class="more-sheet" id="more-sheet" hidden>
     <button type="button" class="ms-btn" data-tab="nutrition"><span class="bn-ico"><svg class="ico" aria-hidden="true"><use href="#i-apple"/></svg></span>Nutrition</button>
     <button type="button" class="ms-btn" data-tab="force"><span class="bn-ico"><svg class="ico" aria-hidden="true"><use href="#i-trend"/></svg></span>Force</button>
+    <button type="button" class="ms-btn" data-tab="corps"><span class="bn-ico"><svg class="ico" aria-hidden="true"><use href="#i-ruler"/></svg></span>Corps</button>
     <button type="button" class="ms-btn" data-tab="profil"><span class="bn-ico"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></span>Profil</button>
   </div>
 
   <!-- Chronomètre de repos : n'apparaît que pendant un repos en cours -->
-  <div id="rest-timer" class="rest-timer" hidden>
+  <div id="rest-timer" class="rest-timer" role="region" aria-label="Chronomètre de repos" hidden>
     <div class="rest-progress" id="rest-progress"></div>
     <span class="rest-label">Repos</span>
     <b class="rest-time" id="rest-time" aria-live="off">0:00</b>
@@ -687,11 +793,24 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div class="tourne-ecran"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><b>Remets ton téléphone droit</b><span>L'app s'utilise en portrait.</span></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
+  <dialog id="fiche-muscle" class="fiche-muscle" aria-labelledby="fm-titre">
+    <div class="fm-tete"><h2 id="fm-titre">Muscle</h2><button type="button" class="fm-fermer" aria-label="Fermer">✕</button></div>
+    <div class="fm-corps"></div>
+  </dialog>
 <script src="config.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
+<script src="outbox.js"></script>
+<script src="salle.js"></script>
+<script src="programme.js"></script>
+<script src="nutrition.js"></script>
+<script src="corps.js"></script>
+<script src="composition.js"></script>
+<script src="corps3d.js"></script>
+<script src="coach.js"></script>
 </body>
 </html>

@@ -14,7 +14,6 @@ const state = {
   chartPoids: null,
   chartForce: null,
   muscuSeries: [], // lignes en cours de saisie pour la séance muscu
-  circuitExos: [], // exercices en cours de saisie pour le circuit cardio
   activiteJour: null, // pas / calories de marche du jour (synchro Santé)
   seancesJour: [], // séances du jour (chargées une fois, réutilisées par le dashboard)
   nutritionJour: null, // calories / protéines / eau du jour (synchro Santé ou saisie manuelle)
@@ -34,7 +33,7 @@ const LS_LAST_SERIE = "sport_last_serie";     // { [exerciceId]: {reps, poidsKg,
 const LS_RECENT_EXOS = "sport_recent_exos";   // [exerciceId, ...] du plus récent au plus ancien
 const LS_LAST_CARDIO = "sport_last_cardio";   // { exerciceId, duree }
 const LS_TEMPLATES = "sport_templates";       // [{ name, series: [{exerciceId, reps, poidsKg, pauseSec}] }]
-const LS_SEANCE_TYPE = "sport_seance_type";   // "cardio" | "circuit" | "muscu" : le dernier type de séance saisi
+const LS_SEANCE_TYPE = "sport_seance_type";   // "cardio" | "muscu" | "programme" : le dernier type de séance saisi
 const LS_DRAFT_MUSCU = "sport_draft_muscu";   // { savedAt, series } — saisie muscu en cours, pour survivre à une fermeture de l'app
 
 // Les clés portaient autrefois le préfixe "s90_" : on les recopie une fois sous le nouveau
@@ -61,6 +60,10 @@ function getLS(key, fallback) {
 function setLS(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 }
+
+// Tout texte saisi par l'utilisateur passe par ici avant d'entrer dans du HTML.
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 function showToast(msg) {
   const toast = $("#toast");
@@ -203,6 +206,7 @@ async function deconnecter() {
     history.replaceState(null, "", location.pathname); // retire « ?demo », sinon la page relancerait la démo
   } else {
     await sb.auth.signOut();
+    try { await caches.delete("sport-data"); } catch {}
   }
   location.reload();
 }
@@ -254,13 +258,12 @@ async function onAuthed(user) {
   await loadExercices();
   await Promise.all([loadProfil(), loadProgramme()]);
   renderTemplateSelect();
-  renderCircuitBlocks();
   await refreshAll();
   await preparerSeanceDuJour();
   goToTab(ONGLET_DEMANDE && $(`#view-${ONGLET_DEMANDE}`) ? ONGLET_DEMANDE : "dashboard");
 }
 
-(async function init() {
+async function init() {
   let demo = new URLSearchParams(location.search).has("demo");
   try { demo ||= sessionStorage.getItem(LS_DEMO) === "1"; } catch {}
   if (demo) { await lancerDemo(); return; }
@@ -270,9 +273,15 @@ async function onAuthed(user) {
   // valider par le serveur avant d'ouvrir l'app. Seul un refus explicite (4xx) déconnecte :
   // hors ligne, on garde la session telle quelle.
   const { data: u, error } = await sb.auth.getUser();
-  if (error?.status >= 400 && error.status < 500) { await sb.auth.signOut({ scope: "local" }); return; }
+  if (error?.status >= 400 && error.status < 500) {
+    await sb.auth.signOut({ scope: "local" });
+    try { await caches.delete("sport-data"); } catch {} // données de santé gardées hors ligne
+    return;
+  }
   await onAuthed(u?.user || data.session.user);
-})();
+}
+// Après tous les scripts : les modules complémentaires écoutent les événements dès le départ.
+document.addEventListener("DOMContentLoaded", init);
 
 // ---------------- NAVIGATION ----------------
 
@@ -292,8 +301,9 @@ function goToTab(tab) {
   $$(".view").forEach((v) => v.classList.remove("is-active"));
   $(`#view-${tab}`).classList.add("is-active");
   $("#fab-seance").hidden = tab === "seance";
-  if (tab === "historique") { renderHeatmap(); renderHistoSeances(); }
+  if (tab === "historique") renderHistoSeances();
   if (tab === "force") renderForceChart();
+  document.dispatchEvent(new CustomEvent("sport:onglet", { detail: tab }));
   if (tab === "dashboard") renderWeightChart(); // le canvas est masqué par défaut, il faut le redessiner à l'ouverture
   if (tab === "poids") {
     const input = $("#poids-input");
@@ -355,7 +365,6 @@ function renderAllExerciceSelects() {
   renderCardioSelect();
   renderForceSelect();
   renderMuscuAddSelect();
-  renderCircuitAddSelect();
 }
 
 // Sélecteur cardio : "+ Nouvel exercice" puis groupé Cardio / Mixte (full body)
@@ -365,8 +374,8 @@ function renderCardioSelect() {
   const sel = $("#cardio-exercice");
   sel.innerHTML =
     `<option value="__new__">+ Nouvel exercice…</option>` +
-    (cardio.length ? `<optgroup label="Cardio">${cardio.map((x) => `<option value="${x.id}" data-met="${x.met}">${x.nom}</option>`).join("")}</optgroup>` : "") +
-    (mixte.length ? `<optgroup label="Mixte / Full body">${mixte.map((x) => `<option value="${x.id}" data-met="${x.met}">${x.nom}</option>`).join("")}</optgroup>` : "");
+    (cardio.length ? `<optgroup label="Cardio">${cardio.map((x) => `<option value="${x.id}" data-met="${x.met}">${esc(x.nom)}</option>`).join("")}</optgroup>` : "") +
+    (mixte.length ? `<optgroup label="Mixte / Full body">${mixte.map((x) => `<option value="${x.id}" data-met="${x.met}">${esc(x.nom)}</option>`).join("")}</optgroup>` : "");
 
   // Préremplit avec le dernier exercice cardio utilisé pour aller plus vite
   const lastCardio = getLS(LS_LAST_CARDIO, null);
@@ -396,14 +405,6 @@ function renderMuscuAddSelect() {
     serieExerciceOptions(muscu);
 }
 
-// Circuit : tous types confondus (mouvements au poids du corps, cardio, mixte…)
-function renderCircuitAddSelect() {
-  $("#circuit-add-exercice-select").innerHTML =
-    `<option value="">+ Ajouter un exercice…</option>` +
-    `<option value="__new__">+ Nouvel exercice…</option>` +
-    serieExerciceOptions(state.exercices);
-}
-
 const LABELS_GROUPE = {
   pecs: "Pecs", dos: "Dos", epaules: "Épaules",
   biceps: "Biceps", triceps: "Triceps", avant_bras: "Avant-bras", bras: "Bras",
@@ -421,7 +422,7 @@ function optgroupsParGroupeMusculaire(liste, selectedId) {
   const ordre = ["pecs", "dos", "epaules", "biceps", "triceps", "avant_bras", "bras", "jambes", "fessiers", "abdos", "full_body"];
   return ordre.filter((g) => groupes[g]).map((g) =>
     `<optgroup label="${LABELS_GROUPE[g] || g}">${groupes[g].map((x) =>
-      `<option value="${x.id}" ${x.id === selectedId ? "selected" : ""}>${x.nom}</option>`
+      `<option value="${x.id}" ${x.id === selectedId ? "selected" : ""}>${esc(x.nom)}</option>`
     ).join("")}</optgroup>`
   ).join("");
 }
@@ -432,7 +433,7 @@ function serieExerciceOptions(muscu, selectedId) {
   const recents = recentIds.map((id) => muscu.find((x) => x.id === id)).filter(Boolean).slice(0, 6);
   const recentsHtml = recents.length
     ? `<optgroup label="Récents">${recents.map((x) =>
-        `<option value="${x.id}" ${x.id === selectedId ? "selected" : ""}>${x.nom}</option>`
+        `<option value="${x.id}" ${x.id === selectedId ? "selected" : ""}>${esc(x.nom)}</option>`
       ).join("")}</optgroup>`
     : "";
   return recentsHtml + optgroupsParGroupeMusculaire(muscu, selectedId);
@@ -441,7 +442,7 @@ function serieExerciceOptions(muscu, selectedId) {
 // ---------------- NOUVEL EXERCICE (panneau partagé) ----------------
 // Déclenché depuis n'importe lequel des 3 sélecteurs d'exercice ("+ Nouvel exercice…").
 // newExoContext se souvient de qui a ouvert le panneau pour savoir quoi faire après l'ajout.
-let newExoContext = null; // "cardio" | "muscu-add" | "circuit-add"
+let newExoContext = null; // "cardio" | "muscu-add"
 
 function openNewExoForm(context, defaultType) {
   newExoContext = context;
@@ -460,7 +461,6 @@ function closeNewExoForm() {
 function cancelNewExo() {
   if (newExoContext === "cardio") $("#cardio-exercice").value = cardioPrevValue;
   if (newExoContext === "muscu-add") $("#muscu-add-exercice-select").value = "";
-  if (newExoContext === "circuit-add") $("#circuit-add-exercice-select").value = "";
   closeNewExoForm();
 }
 
@@ -490,8 +490,6 @@ $("#new-exo-save").addEventListener("click", async () => {
     updateCardioCalc();
   } else if (ctx === "muscu-add") {
     addMuscuBlock(data.id);
-  } else if (ctx === "circuit-add") {
-    addCircuitExo(data.id);
   }
 });
 
@@ -628,14 +626,11 @@ $("#profil-save").addEventListener("click", async () => {
     sexe: $("#profil-sexe").value,
     poids_depart_kg: depart,
     poids_objectif_kg: objectif,
-    objectif_deficit_kcal: Math.min(DEFICIT_MAX, Number($("#profil-deficit").value) || 500),
+    objectif_deficit_kcal: Math.max(0, Number($("#profil-deficit").value) || 500),
     objectif_seances_semaine: Number($("#profil-seances").value) || SEANCES_SEMAINE_DEFAUT,
     facteur_activite: Number($("#profil-activite").value) || 1.2,
     updated_at: new Date().toISOString(),
   };
-  if (Number($("#profil-deficit").value) > DEFICIT_MAX) {
-    showToast(`Déficit plafonné à ${DEFICIT_MAX} kcal/j — au-delà, le budget tomberait sous ton métabolisme`);
-  }
   const { error } = await sb.from("profil").upsert(payload);
   if (error) { showToast("Erreur : " + error.message); return; }
   // Relecture plutôt que state.profil = payload : la ligne en base contient aussi
@@ -699,10 +694,9 @@ function bilanJour({ nutrition, activite, seances, poidsKg, correction = correct
   const brule = Math.max(base, base + act.total + correction);
   const consomme = nutrition?.calories != null ? Number(nutrition.calories) : null;
   const objectif = objectifDeficit();
-  const budget = Math.max(brule - objectif, base); // plancher de sécurité : jamais sous le métabolisme de base
+  const budget = Math.max(0, brule - objectif); // pas de plancher : l'objectif de déficit choisi est respecté
   return {
     base, act, brule, consomme, objectif, budget, correction,
-    budgetPlancher: brule - objectif < base,
     complet: consomme != null,
     partiel: consomme != null && consomme < CONSOMME_MIN_PLAUSIBLE,
     deficit: consomme == null ? null : brule - consomme,
@@ -789,6 +783,15 @@ $("#poids-save").addEventListener("click", async () => {
   const jour = date === toDateStr() ? "du jour" : `du ${formatDate(date)}`;
   showToast(remplace ? `Pesée ${jour} remplacée ✓` : date === toDateStr() ? "Pesée enregistrée ✓" : `Pesée ${jour} enregistrée ✓`);
   await refreshAll();
+});
+
+// Listes longues : 7 lignes, puis le bouton placé juste après la liste montre le reste.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".voir-plus");
+  if (!b) return;
+  const ouvert = b.previousElementSibling.classList.toggle("tout");
+  b.setAttribute("aria-expanded", ouvert);
+  b.textContent = ouvert ? "Voir moins" : b.dataset.plus;
 });
 
 function renderPoidsList() {
@@ -1170,7 +1173,7 @@ $("#tdee-annuler").addEventListener("click", async () => {
 // La pesée accepte n'importe quel jour passé ; la nutrition s'arrête à 28 jours, la période chargée.
 function bornerChampsDate() {
   const today = toDateStr();
-  for (const id of ["#poids-date", "#nutrition-date"]) {
+  for (const id of ["#poids-date", "#nutrition-date", "#seance-date"]) {
     const el = $(id);
     el.max = today;
     if (!el.value || el.value > today) el.value = today;
@@ -1251,10 +1254,10 @@ $("#kcal-rapide").addEventListener("click", async (e) => {
   relectureRapide = setTimeout(refreshAll, 1200);
 });
 
-// Cible de protéines : 1,6 g par kg de poids OBJECTIF (pas de poids actuel), le repère
+// Cible de protéines : 1,8 g par kg de poids OBJECTIF (pas de poids actuel), le repère
 // courant pour préserver le muscle en déficit sans surestimer la cible quand le poids est élevé.
 // Sans objectif renseigné, on retombe sur le dernier poids connu.
-const PROT_G_PAR_KG_OBJECTIF = 1.6;
+const PROT_G_PAR_KG_OBJECTIF = 1.8; // déficit + musculation : 1,8 à 2,7 g/kg conseillés (Murphy et al. 2014)
 function poidsRefProteines() {
   return poidsObjectif() ?? dernierPoids();
 }
@@ -1298,7 +1301,7 @@ function renderNutrition() {
 // ---------------- HYDRATATION ----------------
 // Objectif d'eau indicatif, recalculé chaque jour selon l'activité réelle :
 //   base   : 30 ml par kg de poids de corps (repère courant en nutrition sportive)
-//   sport  : +0,5 L par heure de séance enregistrée (muscu, cardio, circuit)
+//   sport  : +0,5 L par heure de séance enregistrée (muscu, cardio)
 //   marche : +0,3 L par tranche de 5 000 pas au-delà des 5 000 premiers
 // Borné entre 1,5 L et 4,5 L pour rester réaliste même en cas de très grosse journée.
 const EAU_ML_PAR_KG = 0.03;
@@ -1348,7 +1351,6 @@ function renderHydratation() {
       : `Encore ${fmt(reste)} L pour atteindre l'objectif`;
 
   for (const [valueId, objectifId, segId, noteId] of [
-    ["#hydra-value", "#hydra-objectif", "#hydra-seg", "#hydra-note"],
     ["#nutri-hydra-value", "#nutri-hydra-objectif", "#nutri-hydra-seg", "#nutri-hydra-note"],
   ]) {
     $(valueId).textContent = fmt(bu);
@@ -1375,12 +1377,9 @@ function caloriesMET(met, poidsKg, dureeMin) {
 // ---------------- SÉANCE : TOGGLE TYPE ----------------
 
 // Le type choisi est mémorisé : on rouvre l'app sur le formulaire qu'on utilise vraiment.
-// L'onglet « Circuit » a laissé sa place à « Programme » : le formulaire circuit ne s'ouvre plus
-// que depuis le programme (bouton « Charger le circuit »), et n'a donc pas d'onglet actif.
 function setSeanceType(type) {
   $$(".toggle-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.type === type));
   $("#form-cardio").hidden = type !== "cardio";
-  $("#form-circuit").hidden = type !== "circuit";
   $("#form-programme").hidden = type !== "programme";
   $("#form-muscu").hidden = type !== "muscu";
   if (type === "programme") renderProgrammeChoix();
@@ -1412,32 +1411,22 @@ $("#cardio-duree").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("#cardio-save").click(); }
 });
 
-$("#cardio-save").addEventListener("click", async () => {
+$("#cardio-save").addEventListener("click", async (e) => {
   const exerciceId = $("#cardio-exercice").value;
   const duree = Number($("#cardio-duree").value);
-  if (!exerciceId || exerciceId === "__new__" || !duree) return;
-  const opt = $("#cardio-exercice").selectedOptions[0];
-  const met = Number(opt.dataset.met);
-  const poids = dernierPoids() || 80;
-  const cal = caloriesMET(met, poids, duree);
-
-  const { data: seance, error } = await sb.from("seances").insert({
-    user_id: state.user.id,
-    date: toDateStr(),
-    type: "cardio",
-    statut: "faite",
-    duree_min: duree,
-    calories_brulees: cal,
-  }).select().single();
-
-  if (!error) {
-    await checkPR(seance, "calories_seance", cal, exerciceId);
+  if (!exerciceId || exerciceId === "__new__" || !(duree > 0)) { showToast("Choisis un exercice et une durée"); return; }
+  const met = Number($("#cardio-exercice").selectedOptions[0].dataset.met);
+  const cal = caloriesMET(met, dernierPoids() || 80, duree);
+  await avecVerrou(e.currentTarget, async () => {
+    await enregistrerSeance({
+      type: "cardio", duree_min: duree, calories_brulees: cal, series: [],
+      records: [{ type_record: "calories_seance", valeur: cal, exercice_id: exerciceId }],
+    }, "Séance enregistrée ✓");
     setLS(LS_LAST_CARDIO, { exerciceId, duree });
-    showToast("Séance enregistrée ✓");
     $("#cardio-duree").value = "";
     updateCardioCalc();
     await refreshAll();
-  }
+  });
 });
 
 // ---------------- SÉANCE MUSCU ----------------
@@ -1536,7 +1525,7 @@ function renderSerieRows() {
   const enchaine = (k) => k >= 0 && k < blocks.length - 1 && Number(state.muscuSeries[blocks[k].indices.at(-1)].pauseSec) === 0;
   $("#muscu-series-list").innerHTML = blocks.length ? blocks.map((block, k) => {
     const ex = state.exercices.find((x) => x.id === block.exerciceId);
-    const nom = ex ? ex.nom : "Exercice supprimé";
+    const nom = esc(ex ? ex.nom : "Exercice supprimé");
     const rowsHtml = block.indices.map((i, j) => {
       const row = state.muscuSeries[i];
       return `
@@ -1690,8 +1679,12 @@ function afficherRest() {
     if (restant <= 0 && !rest.signale) {
       rest.signale = true;
       setLS(LS_REST, rest);
-      navigator.vibrate?.([200, 80, 200]);
-      showToast("Repos terminé");
+      // Fini depuis longtemps (app en arrière-plan) : pas de signal en retard, juste l'affichage.
+      if (restant > -3) {
+        navigator.vibrate?.([200, 80, 200]);
+        window.sonnerRepos?.(); // l'iPhone ne vibre pas : un bip le remplace (salle.js)
+        showToast("Repos terminé");
+      }
     }
     const abs = Math.abs(restant);
     const signe = restant < 0 ? "−" : "";
@@ -1718,7 +1711,23 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 window.addEventListener("pageshow", afficherRest);
 afficherRest();
 
-$("#rest-stop").addEventListener("click", () => stopRest());
+// Arrêter un repos en cours demande une confirmation (un toucher par erreur ne le perd pas).
+// Une fois le repos terminé, la croix le ferme directement.
+function arreterReposDemande() {
+  const rest = getLS(LS_REST, null);
+  const restant = rest?.fin ? Math.ceil((rest.fin - Date.now()) / 1000) : 0;
+  if (restant > 0) {
+    const temps = `${Math.floor(restant / 60)}:${String(restant % 60).padStart(2, "0")}`;
+    if (!confirm(`Arrêter le repos ? Il reste ${temps}.`)) return false;
+  }
+  stopRest();
+  return true;
+}
+$("#rest-stop").addEventListener("click", arreterReposDemande);
+
+// L'app se garde en portrait : verrouillage quand le navigateur le permet (app installée sur
+// Android), sinon un écran demande de remettre le téléphone droit (voir .tourne-ecran).
+try { screen.orientation?.lock?.("portrait")?.catch(() => {}); } catch {}
 
 // Repos de la dernière série saisie sur cet exercice — c'est celle qu'on vient de faire.
 function reposDuBloc(block) {
@@ -1804,17 +1813,22 @@ function formatVolume(kg) {
     : `${Math.round(kg)} kg`;
 }
 
-function updateMuscuCalc() {
+function caloriesSeries(series) {
   const poidsCorps = dernierPoids() || 80;
   let total = 0;
   // Le MET d'un exercice de force (Compendium) est une moyenne sur la séance, repos entre les
   // séries compris : on l'applique donc à l'effort (~3 s par répétition) ET au repos qui suit.
-  for (const row of state.muscuSeries) {
+  for (const row of series) {
     const ex = state.exercices.find((x) => x.id === row.exerciceId);
     if (!ex) continue;
     const minutes = ((row.reps || 0) * 3 + (row.pauseSec || 0)) / 60;
     total += caloriesMET(ex.met, poidsCorps, minutes);
   }
+  return total;
+}
+
+function updateMuscuCalc() {
+  const total = caloriesSeries(state.muscuSeries);
   const volume = volumeMuscu();
   $("#muscu-calc").innerHTML = volume > 0
     ? `<span class="calc-vol">${formatVolume(volume)}</span> · ${Math.round(total)} kcal`
@@ -1823,167 +1837,58 @@ function updateMuscuCalc() {
   return total;
 }
 
-$("#muscu-save").addEventListener("click", async () => {
+// Seules les séries cochées ✓ comptent comme faites. Sans aucune coche (saisie après coup), on
+// demande avant de tout prendre : la séance préremplie du programme ne doit pas partir telle quelle.
+function seriesAEnregistrer() {
+  const toutes = state.muscuSeries;
+  const faites = toutes.filter((r) => r.done);
+  if (faites.length === toutes.length) return toutes;
+  if (faites.length) {
+    const n = toutes.length - faites.length;
+    return confirm(`${pluriel(n, "série")} sans ✓ ne ${n > 1 ? "seront" : "sera"} pas enregistrée${n > 1 ? "s" : ""}. Continuer ?`) ? faites : null;
+  }
+  return confirm(`Aucune série n'est cochée ✓. Enregistrer les ${toutes.length} séries comme faites ?`) ? toutes : null;
+}
+
+$("#muscu-save").addEventListener("click", async (e) => {
   if (!state.muscuSeries.length) return;
-  const cal = updateMuscuCalc();
-  const dureeMin = state.muscuSeries.reduce((s, r) => s + (r.reps * 3) / 60 + (r.pauseSec || 0) / 60, 0);
+  const series = seriesAEnregistrer();
+  if (!series) return;
+  if (series.some((r) => !(Number(r.reps) > 0) || Number(r.poidsKg) < 0)) { showToast("Une série a 0 répétition ou une charge négative"); return; }
+  await avecVerrou(e.currentTarget, async () => {
+    const cal = caloriesSeries(series);
+    const records = series
+      .filter((r) => suitLesRecords(r.exerciceId) && Number(r.poidsKg) > 0)
+      .map((r) => ({ type_record: "poids_max", valeur: Number(r.poidsKg), reps: Math.round(r.reps), exercice_id: r.exerciceId }))
+      .concat({ type_record: "calories_seance", valeur: cal, exercice_id: null });
+    await enregistrerSeance({
+      type: "muscu",
+      duree_min: series.reduce((t, r) => t + (r.reps * 3 + (r.pauseSec || 0)) / 60, 0),
+      calories_brulees: cal,
+      volume_kg: volumeMuscu(series),
+      series: series.map((r) => ({ exercice_id: r.exerciceId, repetitions: Math.round(r.reps), poids_kg: Number(r.poidsKg) || 0, pause_sec: Math.round(r.pauseSec || 0) })),
+      records,
+    }, "Séance enregistrée ✓");
 
-  const { data: seance, error } = await sb.from("seances").insert({
-    user_id: state.user.id,
-    date: toDateStr(),
-    type: "muscu",
-    statut: "faite",
-    duree_min: dureeMin,
-    calories_brulees: cal,
-    volume_kg: volumeMuscu(),
-  }).select().single();
-  if (error) { showToast("Erreur : " + error.message); return; }
-
-  const rows = state.muscuSeries.map((row, i) => ({
-    seance_id: seance.id,
-    exercice_id: row.exerciceId,
-    numero_serie: i + 1,
-    repetitions: row.reps,
-    poids_kg: row.poidsKg,
-    pause_sec: row.pauseSec,
-  }));
-  await sb.from("series").insert(rows);
-
-  // Détection de PR sur les exercices suivis (charge max + reps tenues à cette charge) + calories de la séance
-  for (const row of state.muscuSeries) {
-    await checkPR(seance, "poids_max", row.poidsKg, row.exerciceId, row.reps);
-  }
-  await checkPR(seance, "calories_seance", cal, null);
-
-  // Mémorise les valeurs et exercices utilisés pour préremplir la prochaine séance
-  const lastMap = getLS(LS_LAST_SERIE, {});
-  const recent = getLS(LS_RECENT_EXOS, []);
-  for (const row of state.muscuSeries) {
-    lastMap[row.exerciceId] = { reps: row.reps, poidsKg: row.poidsKg, pauseSec: row.pauseSec };
-    const idx = recent.indexOf(row.exerciceId);
-    if (idx !== -1) recent.splice(idx, 1);
-    recent.unshift(row.exerciceId);
-  }
-  setLS(LS_LAST_SERIE, lastMap);
-  setLS(LS_RECENT_EXOS, recent.slice(0, 15));
-
-  showToast("Séance enregistrée ✓");
-  state.dernieresPerfs = {};
-  state.muscuSeries = [];
-  clearMuscuDraft();
-  stopRest();
-  renderSerieRows();
-  await refreshAll();
-});
-
-// ---------------- SÉANCE CIRCUIT (cardio en rounds : ex burpees → pompes → planche) ----------------
-
-function addCircuitExo(exerciceId) {
-  state.circuitExos.push({ exerciceId, reps: 15 });
-  renderCircuitBlocks();
-}
-
-$("#circuit-add-exercice-select").addEventListener("change", (e) => {
-  const val = e.target.value;
-  if (!val) return;
-  if (val === "__new__") { openNewExoForm("circuit-add", "mixte"); return; }
-  addCircuitExo(val);
-  e.target.value = "";
-});
-
-function renderCircuitBlocks() {
-  $("#circuit-blocks").innerHTML = state.circuitExos.length ? state.circuitExos.map((item, i) => {
-    const ex = state.exercices.find((x) => x.id === item.exerciceId);
-    const nom = ex ? ex.nom : "Exercice supprimé";
-    return `
-      <div class="exo-block" data-i="${i}">
-        <div class="exo-block-head">
-          <b class="exo-block-name">${nom}</b>
-          <label class="serie-field circuit-reps-field"><span>Reps / tour</span><input type="number" class="circuit-reps" aria-label="Répétitions par tour pour ${nom}" value="${item.reps}" inputmode="numeric"></label>
-          <button type="button" class="exo-block-remove" title="Retirer cet exercice" aria-label="Retirer cet exercice">✕</button>
-        </div>
-      </div>`;
-  }).join("") : `<p class="empty-row">Ajoute des exercices pour construire ton circuit.</p>`;
-
-  $$("#circuit-blocks .circuit-reps").forEach((el) => {
-    const i = Number(el.closest(".exo-block").dataset.i);
-    el.addEventListener("input", (e) => { state.circuitExos[i].reps = Number(e.target.value) || 0; updateCircuitCalc(); });
-  });
-  $$("#circuit-blocks .exo-block-remove").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const i = Number(btn.closest(".exo-block").dataset.i);
-      state.circuitExos.splice(i, 1);
-      renderCircuitBlocks();
-    });
-  });
-  updateCircuitCalc();
-}
-
-function updateCircuitCalc() {
-  const poidsCorps = dernierPoids() || 80;
-  const rounds = Number($("#circuit-rounds").value) || 1;
-  const reposExo = Number($("#circuit-repos-exo").value) || 0;
-  const reposTour = Number($("#circuit-repos-tour").value) || 0;
-  let perRound = 0;
-  for (const item of state.circuitExos) {
-    const ex = state.exercices.find((x) => x.id === item.exerciceId);
-    if (!ex) continue;
-    perRound += caloriesMET(ex.met, poidsCorps, (item.reps * 3 + reposExo) / 60); // effort + repos qui suit
-  }
-  const caloriesReposTours = state.circuitExos.length ? caloriesMET(1.5, poidsCorps, (reposTour * Math.max(0, rounds - 1)) / 60) : 0;
-  const total = perRound * rounds + caloriesReposTours;
-  $("#circuit-calc").textContent = `${Math.round(total)} kcal`;
-  return total;
-}
-$("#circuit-rounds").addEventListener("input", updateCircuitCalc);
-$("#circuit-repos-exo").addEventListener("input", updateCircuitCalc);
-$("#circuit-repos-tour").addEventListener("input", updateCircuitCalc);
-
-$("#circuit-save").addEventListener("click", async () => {
-  if (!state.circuitExos.length) return;
-  const rounds = Number($("#circuit-rounds").value) || 1;
-  const reposExo = Number($("#circuit-repos-exo").value) || 0;
-  const reposTour = Number($("#circuit-repos-tour").value) || 0;
-  const cal = updateCircuitCalc();
-  const tempsEffortTotalMin = state.circuitExos.reduce((s, item) => s + (item.reps * 3) / 60, 0);
-  const dureeMin = rounds * (tempsEffortTotalMin + (reposExo * state.circuitExos.length) / 60)
-    + (reposTour * Math.max(0, rounds - 1)) / 60;
-
-  const { data: seance, error } = await sb.from("seances").insert({
-    user_id: state.user.id,
-    date: toDateStr(),
-    type: "cardio",
-    statut: "faite",
-    duree_min: dureeMin,
-    calories_brulees: cal,
-    notes: "circuit",
-  }).select().single();
-  if (error) return;
-
-  const rows = [];
-  let numero = 1;
-  for (let r = 0; r < rounds; r++) {
-    for (const item of state.circuitExos) {
-      rows.push({
-        seance_id: seance.id,
-        exercice_id: item.exerciceId,
-        numero_serie: numero++,
-        repetitions: item.reps,
-        poids_kg: null,
-        pause_sec: reposExo,
-      });
+    // Mémorise les valeurs et exercices utilisés pour préremplir la prochaine séance
+    const lastMap = getLS(LS_LAST_SERIE, {});
+    const recent = getLS(LS_RECENT_EXOS, []);
+    for (const row of series) {
+      lastMap[row.exerciceId] = { reps: row.reps, poidsKg: row.poidsKg, pauseSec: row.pauseSec };
+      const idx = recent.indexOf(row.exerciceId);
+      if (idx !== -1) recent.splice(idx, 1);
+      recent.unshift(row.exerciceId);
     }
-  }
-  await sb.from("series").insert(rows);
+    setLS(LS_LAST_SERIE, lastMap);
+    setLS(LS_RECENT_EXOS, recent.slice(0, 15));
 
-  // Pas de record par exercice sur les circuits : ils portent sur du poids de corps, sans charge.
-  await checkPR(seance, "calories_seance", cal, null);
-
-  showToast("Circuit enregistré ✓");
-  state.dernieresPerfs = {};
-  state.circuitExos = [];
-  renderCircuitBlocks();
-  await refreshAll();
+    state.dernieresPerfs = {};
+    state.muscuSeries = [];
+    clearMuscuDraft();
+    stopRest();
+    renderSerieRows();
+    await refreshAll();
+  });
 });
 
 // ---------------- PROGRAMME DE LA SEMAINE ----------------
@@ -2029,7 +1934,7 @@ function resumeProgrammeMuscu(muscu) {
 function libelleCardio(c) {
   if (!c) return "";
   if (c.type === "cardio") return `${state.exercices.find((x) => x.id === c.exercice_id)?.nom || "Cardio"} · ${c.duree} min`;
-  if (c.type === "circuit") return c.nom;
+  if (c.type === "circuit") return c.nom; // ancien format : affiché comme un texte libre
   return c.texte || "";
 }
 
@@ -2065,9 +1970,9 @@ function renderProgrammeSemaine() {
       jour < aujourdHui && !complet && "is-past",
       (!p || !p.muscu.length) && "is-rest",
     ].filter(Boolean).join(" ");
-    return `<button type="button" class="${classes}" data-jour="${jour}" aria-pressed="${jour === jourVu()}" aria-label="${NOMS_JOURS[jour]} : ${p ? p.nom : "rien de prévu"}${complet ? ", faite" : ""}">
+    return `<button type="button" class="${classes}" data-jour="${jour}" aria-pressed="${jour === jourVu()}" aria-label="${NOMS_JOURS[jour]} : ${p ? esc(p.nom) : "rien de prévu"}${complet ? ", faite" : ""}">
       <span class="ps-lettre">${lettre}</span>
-      <span class="ps-nom">${complet ? "✓" : p ? p.nom.replace(" ", "<br>") : "–"}</span>
+      <span class="ps-nom">${complet ? "✓" : p ? esc(p.nom).replace(" ", "<br>") : "–"}</span>
     </button>`;
   }).join("");
 }
@@ -2087,7 +1992,7 @@ function renderProgrammeJour() {
 
   const muscu = p?.muscu || [];
   const lignes = resumeProgrammeMuscu(muscu); // un superset compte pour une ligne, comme à l'écran
-  $("#programme-meta").textContent = muscu.length ? `${lignes.length} exos · ${muscu.length} séries · ~${dureeProgrammeMin(muscu)} min` : "";
+  $("#programme-meta").textContent = muscu.length ? `${pluriel(lignes.length, "exo")} · ${pluriel(muscu.length, "série")} · ~${dureeProgrammeMin(muscu)} min` : "";
   $("#programme-nom").textContent = p ? p.nom : "Rien de prévu";
   $("#programme-orientation").textContent = p?.orientation || "";
   $("#programme-orientation").hidden = !p?.orientation;
@@ -2096,25 +2001,24 @@ function renderProgrammeJour() {
   $("#programme-exos").innerHTML = lignes.map((l, i) => `
     <li${l.superset ? ` class="is-superset"` : ""}>
       <i>${i + 1}</i>
-      <span>${l.nom}${l.superset ? `<small>Superset</small>` : ""}</span>
+      <span>${esc(l.nom)}${l.superset ? `<small>Superset</small>` : ""}</span>
       <b>${l.detail}</b>
     </li>`).join("");
   $("#programme-exos").hidden = !muscu.length;
 
   const cardio = libelleCardio(p?.cardio);
   const type = p?.cardio?.type;
-  const icone = type === "circuit" ? "⚡" : type === "cardio" ? "🚶" : "🧘";
+  const icone = type === "cardio" ? "🚶" : "🧘";
   $("#programme-cardio").innerHTML = cardio ? `
     <span class="pc-icone" aria-hidden="true">${icone}</span>
-    <span class="pc-texte"><small>${muscu.length ? "Puis" : "Au programme"}</small>${cardio}</span>
-    ${type !== "libre" && fait.cardio ? `<span class="programme-fait">✓ Fait</span>` : ""}` : "";
+    <span class="pc-texte"><small>${muscu.length ? "Puis" : "Au programme"}</small>${esc(cardio)}</span>
+    ${type === "cardio" && fait.cardio ? `<span class="programme-fait">✓ Fait</span>` : ""}` : "";
   $("#programme-cardio").hidden = !cardio;
-  $("#programme-cardio").classList.toggle("is-libre", type === "libre");
+  $("#programme-cardio").classList.toggle("is-libre", type !== "cardio");
 
   $("#programme-load-muscu").hidden = !muscu.length;
-  const cardioChargeable = type === "cardio" || type === "circuit";
+  const cardioChargeable = type === "cardio";
   $("#programme-load-cardio").hidden = !cardioChargeable;
-  if (cardioChargeable) $("#programme-load-cardio").textContent = type === "circuit" ? "Charger le circuit" : "Charger le cardio";
   // Un seul bouton (cardio seul) : il devient le bouton principal.
   $("#programme-load-cardio").classList.toggle("btn-primary", cardioChargeable && !muscu.length);
   $("#programme-load-cardio").classList.toggle("btn-ghost", !(cardioChargeable && !muscu.length));
@@ -2133,7 +2037,7 @@ function renderHeroSeance() {
   $("#hero-seance-label").textContent = complet ? "Séance du jour · faite ✓" : "Séance du jour";
   $("#hero-seance-nom").textContent = p.orientation ? `${p.nom} · ${p.orientation}` : p.nom;
   $("#hero-seance-meta").textContent = p.muscu.length
-    ? `${resumeProgrammeMuscu(p.muscu).length} exos · ~${dureeProgrammeMin(p.muscu)} min`
+    ? `${pluriel(resumeProgrammeMuscu(p.muscu).length, "exo")} · ~${dureeProgrammeMin(p.muscu)} min`
     : libelleCardio(p.cardio);
   btn.classList.toggle("is-done", !!complet);
 }
@@ -2185,24 +2089,13 @@ function chargerProgrammeCardio(c, { silencieux = false } = {}) {
     updateCardioCalc();
     setSeanceType("cardio");
     if (!silencieux) showToast(`${libelleCardio(c)} chargé`);
-  } else if (c.type === "circuit") {
-    if (state.circuitExos.length && !confirm("Remplacer le circuit en cours ?")) return;
-    state.circuitExos = c.exos
-      .filter((e) => state.exercices.some((x) => x.id === e.exercice_id))
-      .map((e) => ({ exerciceId: e.exercice_id, reps: Number(e.reps) }));
-    $("#circuit-rounds").value = c.rounds;
-    $("#circuit-repos-exo").value = c.repos_exo;
-    $("#circuit-repos-tour").value = c.repos_tour;
-    renderCircuitBlocks();
-    setSeanceType("circuit");
-    if (!silencieux) showToast(`${c.nom} chargé`);
   }
 }
 
 // ---- Séance du jour pré-chargée : le lundi, le formulaire contient déjà la séance du lundi, etc.
 // À l'ouverture de l'app (et au passage d'un jour à l'autre si elle reste ouverte), le formulaire
 // reçoit la séance prévue aujourd'hui, charges de la dernière fois comprises, et se met sur le bon
-// type (muscu, cardio ou circuit). Jamais par-dessus une saisie en cours, ni une fois la séance faite.
+// type (muscu ou cardio). Jamais par-dessus une saisie en cours, ni une fois la séance faite.
 let jourPrepare = null;
 
 async function preparerSeanceDuJour() {
@@ -2222,7 +2115,7 @@ async function preparerSeanceDuJour() {
     state.muscuSeries = series;
     renderSerieRows();
     setSeanceType("muscu");
-  } else if (!p.muscu.length && (p.cardio?.type === "cardio" || p.cardio?.type === "circuit") && !fait.cardio && !state.circuitExos.length) {
+  } else if (!p.muscu.length && p.cardio?.type === "cardio" && !fait.cardio) {
     chargerProgrammeCardio(p.cardio, { silencieux: true });
   }
 }
@@ -2265,9 +2158,9 @@ function renderProgrammeChoix() {
     const apercu = exos.slice(0, 3).join(", ") + (exos.length > 3 ? `, +${exos.length - 3}` : "");
     const badge = faite ? `<span class="programme-fait">✓ Faite</span>` : aujourdhui ? `<span class="pcs-auj">Aujourd'hui</span>` : "";
     return `<button type="button" class="pcs${aujourdhui ? " is-today" : ""}" data-jour="${p.jour}">
-      <span class="pcs-head"><b>${p.nom}</b>${p.orientation ? `<span class="programme-tag">${p.orientation}</span>` : ""}${badge}</span>
-      <span class="pcs-meta">${NOMS_JOURS[p.jour].charAt(0).toUpperCase() + NOMS_JOURS[p.jour].slice(1)} · ${lignes.length} exos · ${p.muscu.length} séries · ~${dureeProgrammeMin(p.muscu)} min</span>
-      <span class="pcs-exos">${apercu}</span>
+      <span class="pcs-head"><b>${esc(p.nom)}</b>${p.orientation ? `<span class="programme-tag">${esc(p.orientation)}</span>` : ""}${badge}</span>
+      <span class="pcs-meta">${NOMS_JOURS[p.jour].charAt(0).toUpperCase() + NOMS_JOURS[p.jour].slice(1)} · ${pluriel(lignes.length, "exo")} · ${pluriel(p.muscu.length, "série")} · ~${dureeProgrammeMin(p.muscu)} min</span>
+      <span class="pcs-exos">${esc(apercu)}</span>
     </button>`;
   }).join("");
 }
@@ -2288,11 +2181,11 @@ const NOMS_JOURS = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "same
 function renderTemplateSelect() {
   const templates = getLS(LS_TEMPLATES, []);
   const programme = state.programme.filter((p) => p.muscu.length);
-  const locaux = templates.map((t, i) => `<option value="l:${i}">${t.name}</option>`).join("");
+  const locaux = templates.map((t, i) => `<option value="l:${i}">${esc(t.name)}</option>`).join("");
   $("#muscu-template-select").innerHTML =
     `<option value="">Charger un modèle…</option>` +
     (programme.length
-      ? `<optgroup label="Programme">${programme.map((p) => `<option value="p:${p.jour}">${p.nom} (${NOMS_JOURS[p.jour]})</option>`).join("")}</optgroup>` +
+      ? `<optgroup label="Programme">${programme.map((p) => `<option value="p:${p.jour}">${esc(p.nom)} (${NOMS_JOURS[p.jour]})</option>`).join("")}</optgroup>` +
         (locaux ? `<optgroup label="Mes modèles">${locaux}</optgroup>` : "")
       : locaux);
 }
@@ -2373,8 +2266,8 @@ function renderReprises() {
     const jour = brut.charAt(0).toUpperCase() + brut.slice(1); // « mar. 8 sept. » → « Mar. 8 sept. »
     return `<button type="button" class="reprise-chip" data-i="${i}" aria-label="Reprendre la séance du ${jour}">
       <b>${jour}<i>${ilYA(r.date)}</i></b>
-      <span>${noms}</span>
-      <small>${r.noms.length} exo${r.noms.length > 1 ? "s" : ""} · ${r.series.length} séries</small>
+      <span>${esc(noms)}</span>
+      <small>${pluriel(r.noms.length, "exo")} · ${pluriel(r.series.length, "série")}</small>
     </button>`;
   }).join("");
 }
@@ -2428,34 +2321,6 @@ function suitLesRecords(exerciceId) {
   return !!(exo && exo.suivi_record);
 }
 
-// `reps` = répétitions réalisées À cette charge (pour un poids_max), pas le max de reps tous poids confondus.
-async function checkPR(seance, typeRecord, valeur, exerciceId, reps = null) {
-  // Le filtre ne vaut que pour les records de charge. `calories_seance` passe toujours,
-  // y compris côté cardio où il est rattaché à un exercice.
-  if (typeRecord !== "calories_seance" && !suitLesRecords(exerciceId)) return;
-
-  let q = sb.from("records").select("*").eq("type_record", typeRecord).order("valeur", { ascending: false }).limit(1);
-  q = exerciceId ? q.eq("exercice_id", exerciceId) : q.is("exercice_id", null);
-  const { data } = await q;
-  const meilleur = data && data[0];
-
-  // Record si la charge augmente, ou si on tient plus de reps à la même charge.
-  const estPR = !meilleur
-    || Number(valeur) > Number(meilleur.valeur)
-    || (reps !== null && Number(valeur) === Number(meilleur.valeur) && Number(reps) > Number(meilleur.reps ?? 0));
-
-  if (estPR) {
-    await sb.from("records").insert({
-      exercice_id: exerciceId,
-      type_record: typeRecord,
-      valeur,
-      reps,
-      date: seance.date,
-      seance_id: seance.id,
-    });
-  }
-}
-
 async function renderPRList() {
   const { data } = await sb.from("records").select("*, exercices(nom)").order("date", { ascending: false }).limit(6);
   if (!data || !data.length) {
@@ -2477,7 +2342,7 @@ async function renderPRList() {
     return `
     <li>
       <span class="pr-ico"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg></span>
-      <span class="pr-txt"><span>${titre}</span><small>${sous}</small></span>
+      <span class="pr-txt"><span>${esc(titre)}</span><small>${sous}</small></span>
       <b class="pr-val">${valeur}</b>
     </li>
   `;
@@ -2583,11 +2448,9 @@ function renderStreak() {
 
 // ---------------- CALORIES DU JOUR (brûlé métabolisme+sport / consommé / déficit) ----------------
 
-// Au-delà de 1000 kcal/j, le budget plafonné au BMR rend l'objectif inatteignable par
-// construction : on borne ici (et dans le Profil) plutôt que d'afficher une cible impossible.
-const DEFICIT_MAX = 1000;
+// Objectif de déficit choisi dans le Profil, sans plafond.
 function objectifDeficit() {
-  return Math.min(DEFICIT_MAX, Number(state.profil?.objectif_deficit_kcal ?? 500) || 500);
+  return Math.max(0, Number(state.profil?.objectif_deficit_kcal ?? 500) || 500);
 }
 
 function noteActivite(act) {
@@ -2660,7 +2523,7 @@ function renderGauge() {
     return;
   }
 
-  // Barre "Consommé" : comparée à un budget = brûlé − objectif de déficit, plancher au BMR.
+  // Barre "Consommé" : comparée à un budget = brûlé − objectif de déficit.
   const deficit = brule - consomme;
   $("#consomme-seg").style.width = `${Math.min(100, (consomme / (budget || 1)) * 100)}%`;
   $("#consomme-seg").classList.toggle("over-budget", consomme > budget);
@@ -2670,14 +2533,12 @@ function renderGauge() {
   const resteHtml = reste >= 0
     ? `<b class="ok">Reste ${reste.toLocaleString("fr-FR")} kcal</b>`
     : `<b class="warn">Budget dépassé de ${(-reste).toLocaleString("fr-FR")} kcal</b>`;
-  const budgetNote = b.budgetPlancher
-    ? "limité à ton métabolisme de base par sécurité"
-    : act.sport > 0
+  const budgetNote = act.sport > 0
       ? `dont +${Math.round(act.sport)} kcal grâce au sport`
       : "";
   $("#budget-note").innerHTML = resteHtml + (budgetNote ? ` · ${budgetNote}` : "");
 
-  // Barre "Déficit du jour" : progression vers l'objectif (réglable dans Profil, plafonné)
+  // Barre "Déficit du jour" : progression vers l'objectif (réglable dans Profil)
   const deficitPct = Math.max(0, Math.min(100, (deficit / objectif) * 100));
   setDeficitRing(deficit < 0 ? 100 : deficitPct, deficit < 0);
   $("#gauge-value").textContent = Math.abs(Math.round(deficit)).toLocaleString("fr-FR");
@@ -2732,7 +2593,7 @@ function renderBilan7() {
     const classe = fiable ? (b.deficit >= 0 ? "ok" : "warn") : "incomplet";
     // Un jour incomplet ou partiel se complète d'un tap : il ouvre la saisie Nutrition sur ce jour.
     const val = fiable ? `${b.deficit >= 0 ? "−" : "+"}${Math.abs(Math.round(b.deficit))}`
-      : `<button type="button" class="b7-fill" data-date="${ds}" aria-label="Compléter les calories de ${jour.toLowerCase()}">${b.complet ? "partiel ?" : "incomplet"}</button>`;
+      : `<button type="button" class="b7-fill" data-date="${ds}" aria-label="${b.complet ? "partiel ?" : "incomplet"} : compléter les calories de ${jour.toLowerCase()}">${b.complet ? "partiel ?" : "incomplet"}</button>`;
     const largeur = fiable ? Math.max(4, (Math.abs(b.deficit) / echelle) * 100) : 0;
     return `<li>
       <span class="b7-jour">${jour}</span>
@@ -2749,6 +2610,7 @@ $("#bilan7-list").addEventListener("click", (e) => {
   $("#nutrition-date").value = btn.dataset.date;
   remplirSaisieNutrition();
   goToTab("nutrition");
+  $("#nutrition-calories").closest("details").open = true; // la saisie est repliée
   $("#nutrition-calories").focus();
 });
 
@@ -2766,37 +2628,6 @@ function renderJourney() {
   $("#journey-pct").textContent = objectif ? `${Math.round(pct)}%` : "—";
   $("#journey-depart-label").textContent = `${depart ? fmtKg(depart) : "—"} kg`;
   $("#journey-objectif-label").textContent = `${objectif ? fmtKg(objectif) : "—"} kg`;
-}
-
-// ---------------- HEATMAP (12 semaines) ----------------
-
-async function renderHeatmap() {
-  const start = new Date();
-  start.setDate(start.getDate() - 12 * 7);
-  const { data } = await sb.from("seances")
-    .select("date")
-    .eq("user_id", state.user.id)
-    .eq("statut", "faite")
-    .gte("date", toDateStr(start));
-
-  const counts = {};
-  (data || []).forEach((s) => { counts[s.date] = (counts[s.date] || 0) + 1; });
-
-  const weekStart = startOfWeek(start);
-  let html = "";
-  for (let w = 0; w < 12; w++) {
-    html += `<div class="hm-week">`;
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(weekStart);
-      day.setDate(day.getDate() + w * 7 + d);
-      const key = toDateStr(day);
-      const c = counts[key] || 0;
-      const level = c === 0 ? 0 : c === 1 ? 1 : c === 2 ? 2 : 3;
-      html += `<div class="hm-cell hm-${level}" title="${key} — ${c} séance(s)"></div>`;
-    }
-    html += `</div>`;
-  }
-  $("#heatmap").innerHTML = html;
 }
 
 // ---------------- HISTORIQUE DES SÉANCES ----------------
@@ -2861,7 +2692,7 @@ async function ouvrirHistoDetail(head) {
   });
 
   const lignes = [...parExercice].map(([nom, sets]) =>
-    `<div class="hd-row"><span>${nom}</span><b>${sets.join(", ")}</b></div>`).join("");
+    `<div class="hd-row"><span>${esc(nom)}</span><b>${sets.join(", ")}</b></div>`).join("");
 
   const peutRefaire = li.dataset.type === "muscu" && (data || []).length > 0;
   detail.innerHTML = (lignes || `<div class="hd-row"><span>Pas de série détaillée</span></div>`) +
@@ -2958,6 +2789,7 @@ function formatDate(dStr) {
 async function refreshAll() {
   await loadPoids();
   await Promise.all([loadSeancesSemaine(), loadSeancesJour(), loadHistoJours(), loadReprises()]);
+  fusionnerEnAttente();
   await majCorrection();
   bornerChampsDate();
   renderProfilHint();
@@ -2975,5 +2807,5 @@ async function refreshAll() {
   renderProgrammeJour();
   ensureInitialMuscuBlock();
   updateCardioCalc();
-  updateCircuitCalc();
+  document.dispatchEvent(new Event("sport:refresh"));
 }

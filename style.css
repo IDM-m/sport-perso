@@ -21,7 +21,7 @@
   --green: #6EE7B7;
   --text: #F2F5F3;
   --text-dim: #8A948F;
-  --text-faint: #78847F; /* relevé depuis #5C6663 : la version précédente ne passait pas le contraste AA (~3.2:1) sur --bg */
+  --text-faint: #8A9691; /* relevé depuis #5C6663 : la version précédente ne passait pas le contraste AA (~3.2:1) sur --bg */
   --red: #FF5A5A;
   --water: #4CC9F0;
   --radius: 18px;
@@ -547,7 +547,6 @@ button { font-family: inherit; }
 .legend-item[hidden] { display: none; }
 
 /* Hydratation */
-.hydra-card .cal-bar-head b { color: var(--water); }
 .hydra-block { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
 .hydra-block .cal-bar-head b { color: var(--water); }
 .hydra-detail { color: var(--text-faint); font-size: 11.5px; }
@@ -953,16 +952,6 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 .total-row b { color: var(--text); font-family: 'JetBrains Mono', monospace; }
 
 /* ===================== HISTORIQUE / HEATMAP ===================== */
-.heatmap { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
-.hm-week { display: flex; flex-direction: column; gap: 4px; }
-.hm-cell { width: 100%; aspect-ratio: 1; border-radius: 4px; background: var(--surface-hi); transition: transform 0.12s var(--ease); }
-.hm-cell:hover { transform: scale(1.25); }
-.hm-0 { background: var(--surface-hi); }
-.hm-1 { background: #2C5347; }
-.hm-2 { background: #3E8F6E; }
-.hm-3 { background: var(--green); box-shadow: 0 0 6px rgba(110,231,183,0.4); }
-.heatmap-legend { display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 11px; color: var(--text-dim); }
-.heatmap-legend .dot { width: 10px; height: 10px; border-radius: 3px; }
 
 /* ===================== PROFIL ===================== */
 .save-confirm {
@@ -1199,7 +1188,7 @@ body.rest-on .views { padding-bottom: 88px; }
 }
 
 /* ===================== BILAN 7 JOURS ===================== */
-.bilan7-card .eta-big.is-surplus { color: var(--orange); }
+.bilan7 .eta-big.is-surplus { color: var(--orange); }
 .bilan7-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
 .bilan7-list li {
   display: grid; grid-template-columns: 62px 1fr auto; grid-template-areas: "jour bar val" ". detail detail";
