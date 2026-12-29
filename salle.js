@@ -98,7 +98,8 @@ function peindreSalle() {
     const suivant = series.slice(salle.i + 1).find((s) => !s.done && s.exerciceId !== r.exerciceId);
     const suggeree = chargeSuggeree(state.dernieresPerfs[r.exerciceId], memes.map((i) => series[i]));
     // Montée en charge avant la première série d'un exercice lourd.
-    const arrondi = (x) => fmtKg(Math.round(x / 2.5) * 2.5);
+    const pasChauffe = pasExo(r.exerciceId, Number(r.poidsKg));
+    const arrondi = (x) => fmtKg(Math.max(pasChauffe, Math.round(x / pasChauffe) * pasChauffe));
     const chauffe = memes[0] === salle.i && !r.done && Number(r.poidsKg) >= 20
       ? `Échauffement : ${arrondi(r.poidsKg * 0.5)} kg × 10, puis ${arrondi(r.poidsKg * 0.75)} kg × 4` : "";
     const champ = (k, libelle, valeur, pas, mode) => `
@@ -117,7 +118,7 @@ function peindreSalle() {
         <p class="salle-dernier exo-last">${perf}</p>
         ${suggeree ? `<button type="button" class="salle-monter" data-a="monter" data-kg="${suggeree}">Objectif atteint la dernière fois : passer à ${fmtKg(suggeree)} kg</button>` : ""}
         ${chauffe ? `<p class="salle-chauffe">${chauffe}</p>` : ""}
-        ${champ("poidsKg", "Charge (kg)", r.poidsKg, paliersKg(Number(r.poidsKg) || 2.5), "decimal")}
+        ${champ("poidsKg", "Charge (kg)", r.poidsKg, paliersKg(Number(r.poidsKg) || 2.5, r.exerciceId), "decimal")}
         ${champ("reps", "Répétitions", r.reps, 1, "numeric")}
         ${champ("pauseSec", "Repos (s)", r.pauseSec, 15, "numeric")}
         ${suivant ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(suivant.exerciceId))}</p>` : ""}

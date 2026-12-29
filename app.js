@@ -1596,12 +1596,16 @@ async function chargerDernierePerf(exerciceId) {
     .eq("seances.user_id", state.user.id);
   if (!data || !data.length) { appliquerDernieresPerfs(); return; }
 
-  const dernierJour = data.reduce((max, s) => (s.seances.date > max ? s.seances.date : max), "");
-  const sets = data
-    .filter((s) => s.seances.date === dernierJour)
-    .sort((a, b) => a.numero_serie - b.numero_serie)
-    .map((s) => ({ poids: Number(s.poids_kg || 0), reps: Number(s.repetitions || 0), pause: s.pause_sec == null ? null : Number(s.pause_sec) }));
-  state.dernieresPerfs[exerciceId] = { date: dernierJour, sets };
+  const dates = [...new Set(data.map((s) => s.seances.date))].sort().reverse();
+  const seances = dates.map((date) => ({
+    date,
+    sets: data
+      .filter((s) => s.seances.date === date)
+      .sort((a, b) => a.numero_serie - b.numero_serie)
+      .map((s) => ({ poids: Number(s.poids_kg || 0), reps: Number(s.repetitions || 0), pause: s.pause_sec == null ? null : Number(s.pause_sec) })),
+  }));
+  // `seances` : toutes les fois où l'exercice a été fait, la plus récente d'abord (charges de la semaine).
+  state.dernieresPerfs[exerciceId] = { ...seances[0], seances };
   appliquerDernieresPerfs();
 }
 
@@ -1626,21 +1630,88 @@ function dernierePerfHtml(exerciceId) {
 }
 
 // ---- Conseil de charge (idée de cut-coach) : la dernière fois, toutes les séries ont atteint les
-// reps visées par le programme, à charge constante ? Alors on propose de monter d'un palier.
+// reps visées par le programme, à charge constante ? Alors on propose de monter.
 // Sans objectif de reps (exercice ajouté à la main), ou avec des charges variables, pas de conseil.
-// Le palier suit les charges déjà utilisées : 70 ou 27,5 kg (barre, machine) montent de 2,5 ;
-// 26 ou 12 kg (haltères) de 2 ; une charge impaire comme 9 kg, de 1.
-const paliersKg = (charge) => (charge % 2.5 === 0 ? 2.5 : charge % 2 === 0 ? 2 : 1);
+
+// Le matériel, d'après le nom de l'exercice, décide du pas de charge, sans jamais de demi-kilo :
+// - barre et disques (développé couché barre, soulevé de terre, Smith…) : 10 kg, un disque de 5 de chaque côté ;
+// - haltères : 2 kg (1 kg si la charge est impaire, comme 9 kg) ;
+// - machines, poulies et le reste : 5 kg, une plaque de la pile.
+const RE_MACHINE = /poulie|machine|tirage|pec|crunch|suspension/i;
+const RE_HALTERES = /halt[eè]re|arnold|élévation|marteau|fermier|rotation externe|au-dessus de la tête/i;
+const RE_BARRE = /barre|smith|soulevé|militaire|t-bar|^rowing$/i;
+function materielExo(exerciceId) {
+  const nom = state.exercices.find((x) => x.id === exerciceId)?.nom || "";
+  return RE_MACHINE.test(nom) ? "machine" : RE_HALTERES.test(nom) ? "halteres" : RE_BARRE.test(nom) ? "barre" : "machine";
+}
+function pasExo(exerciceId, kg) {
+  const m = materielExo(exerciceId);
+  return m === "barre" ? 10 : m === "machine" ? 5 : kg % 2 === 0 ? 2 : 1;
+}
+// Pour les boutons − / + : le pas du matériel (et l'ancien comportement pour une charge à 0,5).
+const paliersKg = (charge, exerciceId) => (exerciceId ? pasExo(exerciceId, charge) : charge % 2.5 === 0 ? 2.5 : charge % 2 === 0 ? 2 : 1);
+
+// Charge pour faire `cible` reps, d'après `reps` faites à `kg` (formule d'Epley : 1RM = kg × (1 + reps/30),
+// d'où kg × (30 + reps) / (30 + cible)), arrondie vers le bas au pas du matériel, pour rester prudent.
+// - Barre et machine : on ne monte que si cette estimation atteint le cran suivant. Sinon on garde la
+//   charge et on ajoute des reps. Ex. barre à 60 kg pour 5 reps : 10 reps → 68,6 → 60 ; 11 reps → 70.
+// - Haltères : un cran de plus dès que les reps visées sont faites, plus si l'estimation va plus loin.
+// - Reps manquées : on baisse selon les reps faites, d'un cran au moins.
+// Une charge hors pas (62,5 kg à la barre, d'avant) se ramène au pas le plus proche.
+function chargePourReps(exerciceId, kg, reps, cible) {
+  const pas = pasExo(exerciceId, kg);
+  const proche = Math.max(pas, Math.round(kg / pas) * pas);
+  const estimee = Math.floor((kg * (30 + reps)) / (30 + cible) / pas + 1e-9) * pas;
+  if (reps < cible) return Math.max(pas, Math.min(Math.ceil(kg / pas - 1e-9) * pas - pas, estimee));
+  const auMoins = materielExo(exerciceId) === "halteres" ? Math.floor(kg / pas + 1e-9) * pas + pas : proche;
+  return Math.max(auMoins, estimee);
+}
 
 function chargeSuggeree(perf, rows) {
   const cible = Math.max(0, ...rows.map((r) => Number(r.cible) || 0));
   if (!perf || !perf.sets.length || !cible) return null;
+  // Une séance faite cette semaine ne relance pas de hausse : la charge reste celle de la semaine.
+  if (perf.date >= lundiStr()) return null;
   const charge = perf.sets[0].poids;
   if (!(charge > 0) || perf.sets.some((s) => s.poids !== charge)) return null;
   if (perf.sets.length < rows.length || perf.sets.some((s) => s.reps < cible)) return null;
-  const suivante = charge + paliersKg(charge);
+  const suivante = chargePourReps(rows[0].exerciceId, charge, Math.min(...perf.sets.map((s) => s.reps)), cible);
   // Déjà monté (à la main ou via le bouton) : plus rien à proposer.
+  if (suivante <= charge) return null;
   return rows.every((r) => r.done || Number(r.poidsKg) >= suivante) ? null : suivante;
+}
+
+// ---- Charges de la semaine : calculées sur les séances d'avant ce lundi, elles restent les mêmes
+// toute la semaine et remplissent les séries du programme. Double progression :
+// - la dernière fois, toutes les séries à la même charge et aux reps visées → chargePourReps, d'après
+//   la série la plus faible (monte si les reps en trop suffisent pour le cran suivant) ;
+// - deux fois de suite des reps manquées à la même charge → on baisse selon les reps faites ;
+// - sinon, même charge (ramenée au pas du matériel).
+// Rien pour un exercice jamais fait, au poids du corps, ou fait avec des charges variables.
+const lundiStr = () => toDateStr(startOfWeek(new Date()));
+const chargeUnique = (sets) => (sets.length && sets[0].poids > 0 && sets.every((x) => x.poids === sets[0].poids) ? sets[0].poids : null);
+
+function chargeSemaine(exerciceId, cible, nbSeries) {
+  const perf = state.dernieresPerfs[exerciceId];
+  if (!perf || !(cible > 0)) return null;
+  const [der, avant] = perf.seances.filter((x) => x.date < lundiStr());
+  const kg = der && chargeUnique(der.sets);
+  if (!kg) return null;
+  const minReps = Math.min(...der.sets.map((set) => set.reps));
+  const ratee = (x) => x.sets.some((set) => set.reps < cible);
+  const pas = pasExo(exerciceId, kg);
+  let nouvelle = Math.max(pas, Math.round(kg / pas) * pas);
+  if (der.sets.length >= nbSeries && !ratee(der)) nouvelle = chargePourReps(exerciceId, kg, minReps, cible);
+  else if (ratee(der) && avant && chargeUnique(avant.sets) === kg && ratee(avant)) nouvelle = chargePourReps(exerciceId, kg, minReps, cible);
+  // Ramener 62,5 à 60 n'est pas une baisse : la flèche ne bouge que d'un demi-cran ou plus.
+  const ecart = nouvelle - kg;
+  return { kg: nouvelle, sens: ecart >= pas / 2 ? "up" : -ecart >= pas / 2 ? "down" : "same" };
+}
+
+// Les reps visées et le nombre de séries d'un exercice dans une séance du programme.
+function chargeSemaineDansSeance(p, exerciceId) {
+  const lignes = p.muscu.filter((r) => r.exercice_id === exerciceId);
+  return chargeSemaine(exerciceId, Math.max(0, ...lignes.map((r) => Number(r.reps) || 0)), lignes.length);
 }
 
 function appliquerDernieresPerfs() {
@@ -1946,10 +2017,10 @@ function resumeProgrammeMuscu(muscu) {
   for (let i = 0; i < entrees.length; i++) {
     const e = entrees[i], suivant = entrees[i + 1];
     if (e.superset && suivant) {
-      lignes.push({ nom: `${nom(e.id)} + ${nom(suivant.id)}`, detail: `${e.series} × ${e.reps} + ${suivant.reps}`, superset: true });
+      lignes.push({ nom: `${nom(e.id)} + ${nom(suivant.id)}`, detail: `${e.series} × ${e.reps} + ${suivant.reps}`, superset: true, ids: [e.id, suivant.id] });
       i++;
     } else {
-      lignes.push({ nom: nom(e.id), detail: `${e.series} × ${e.reps}` });
+      lignes.push({ nom: nom(e.id), detail: `${e.series} × ${e.reps}`, ids: [e.id] });
     }
   }
   return lignes;
@@ -2029,13 +2100,30 @@ function renderProgrammeJour() {
   $("#programme-orientation").hidden = !p?.orientation;
   $("#programme-fait-muscu").hidden = !(muscu.length && fait.muscu);
 
-  $("#programme-exos").innerHTML = lignes.map((l, i) => `
+  // Les charges de la semaine viennent de l'historique : on le charge, puis on repeint une fois.
+  const manquants = [...new Set(muscu.map((r) => r.exercice_id))].filter((id) => !(id in state.dernieresPerfs));
+  if (manquants.length) Promise.all(manquants.map(chargerDernierePerf)).then(renderProgrammeJour, () => {});
+  const SENS = { up: ["↑", "en hausse"], same: ["=", "comme la semaine dernière"], down: ["↓", "en baisse"] };
+  const chargeTxt = (id) => {
+    if (manquants.includes(id)) return "";
+    // Jamais fait : rien (un exercice au poids du corps n'a pas de charge à tester).
+    if (!state.dernieresPerfs[id]) return "";
+    const c = chargeSemaineDansSeance(p, id);
+    if (!c) return "";
+    const [fleche, mot] = SENS[c.sens];
+    return `${fmtKg(c.kg)} kg <span class="pe-sens is-${c.sens}" aria-hidden="true">${fleche}</span><span class="sr-only">${mot}</span>`;
+  };
+  $("#programme-exos").innerHTML = lignes.map((l, i) => {
+    const charges = l.ids.map(chargeTxt);
+    return `
     <li${l.superset ? ` class="is-superset"` : ""}>
       <i>${i + 1}</i>
       <span>${esc(l.nom)}${l.superset ? `<small>Superset</small>` : ""}</span>
-      <b>${l.detail}</b>
-    </li>`).join("");
+      <b>${l.detail}${charges.some(Boolean) ? `<em class="pe-charge">${charges.map((c) => c || "–").join(" + ")}</em>` : ""}</b>
+    </li>`;
+  }).join("");
   $("#programme-exos").hidden = !muscu.length;
+  $("#programme-charges-note").hidden = !$("#programme-exos .pe-charge");
 
   const cardio = libelleCardio(p?.cardio);
   const type = p?.cardio?.type;
@@ -2093,8 +2181,8 @@ $("#programme-semaine").addEventListener("click", (e) => {
   $("#programme-nom").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 
-// Séries du programme avec la charge de la dernière fois (série par série), pour n'avoir
-// qu'à valider d'un ✓ ; un exercice jamais fait part à 0 kg.
+// Séries du programme avec la charge de la semaine (sinon celle de la dernière fois, série par
+// série), pour n'avoir qu'à valider d'un ✓ ; un exercice jamais fait part à 0 kg.
 async function seriesDepuisProgramme(p) {
   const ids = [...new Set(p.muscu.map((r) => r.exercice_id))];
   await Promise.all(ids.map(chargerDernierePerf));
@@ -2103,7 +2191,8 @@ async function seriesDepuisProgramme(p) {
   return p.muscu.map((r) => {
     const k = rang[r.exercice_id] = (rang[r.exercice_id] ?? -1) + 1;
     const sets = state.dernieresPerfs[r.exercice_id]?.sets || [];
-    const poidsKg = (sets[k] ?? sets[sets.length - 1])?.poids ?? remembered[r.exercice_id]?.poidsKg ?? 0;
+    const semaine = chargeSemaineDansSeance(p, r.exercice_id);
+    const poidsKg = semaine?.kg ?? (sets[k] ?? sets[sets.length - 1])?.poids ?? remembered[r.exercice_id]?.poidsKg ?? 0;
     // `cible` : les reps visées par le programme, qui décident du conseil « Passe à … kg ».
     return { exerciceId: r.exercice_id, reps: Number(r.reps), poidsKg, pauseSec: Number(r.pause_sec), cible: Number(r.reps) };
   });
