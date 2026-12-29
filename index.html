@@ -438,7 +438,7 @@
       <p class="reste-jour" id="reste-jour" hidden></p>
       <div class="card">
         <h3 class="card-label">Chercher un aliment</h3>
-        <div class="input-row">
+        <div class="inline-form">
           <input type="search" id="al-nom" placeholder="ex : skyr, riz cuit, poulet" aria-label="Nom de l'aliment" autocomplete="off">
           <button type="button" id="al-chercher" class="btn btn-primary">Chercher</button>
         </div>
@@ -650,8 +650,9 @@
         <p class="card-head-sub field-note">Entre 300 et 750 kcal/j est soutenable.</p>
         <label class="field">
           <span>Séances par semaine</span>
-          <input type="number" id="profil-seances" step="1" min="1" max="7" value="4">
+          <input type="number" id="profil-seances" step="1" min="1" max="7" value="4" aria-describedby="profil-seances-note">
         </label>
+        <p class="card-head-sub field-note" id="profil-seances-note" hidden></p>
         <label class="field">
           <span>Niveau d'activité hors sport (secours)</span>
           <select id="profil-activite">

@@ -175,7 +175,8 @@ body.panneau-ouvert .rest-timer { display: none; }
 .al-liste:empty { display: none; }
 .al-liste .fav-ajout { align-items: center; }
 .al-liste .fav-ajout b { font-size: 13px; }
-#al-nom { flex: 1; min-width: 0; }
+/* Champ de recherche : 16 px, sinon Safari iOS zoome sur la page au toucher. */
+#al-nom { flex: 1; min-width: 0; font-size: 16px; -webkit-appearance: none; appearance: none; }
 
 /* Photos avant / après */
 .photo-compare { margin-top: 16px; }
@@ -345,3 +346,6 @@ body.panneau-ouvert .rest-timer { display: none; }
 
 /* Libellé « Repos » lisible sur la barre de progression verte (contraste AA) */
 .rest-label { color: var(--text); opacity: 1; }
+
+/* Champ réglé ailleurs (séances par semaine, quand un programme existe) */
+.field input:disabled { opacity: 0.6; cursor: not-allowed; }

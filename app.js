@@ -508,6 +508,7 @@ async function loadProfil() {
     $("#profil-objectif").value = data.poids_objectif_kg != null ? fmtKg(data.poids_objectif_kg) : "";
     $("#profil-deficit").value = data.objectif_deficit_kcal ?? 500;
     $("#profil-seances").value = data.objectif_seances_semaine ?? SEANCES_SEMAINE_DEFAUT;
+    syncSeancesProfil();
     $("#profil-activite").value = data.facteur_activite ?? 1.2;
     if (data.api_key) {
       $("#profil-api-key").textContent = data.api_key;
@@ -520,6 +521,21 @@ async function loadProfil() {
 // Départ et objectif viennent du Profil. Tant qu'ils manquent (nouveau compte), les cartes qui
 // en dépendent invitent à compléter le profil plutôt que d'afficher une valeur inventée.
 const SEANCES_SEMAINE_DEFAUT = 4;
+// Avec un programme, l'objectif de la semaine est son nombre de séances : le champ du profil
+// est alors grisé, pour ne pas afficher un chiffre qui ne correspond plus au programme.
+function objectifSeancesSemaine() {
+  const n = seancesProgramme().length;
+  return n || Number(state.profil?.objectif_seances_semaine ?? SEANCES_SEMAINE_DEFAUT);
+}
+function syncSeancesProfil() {
+  const n = seancesProgramme().length;
+  const champ = $("#profil-seances");
+  champ.disabled = !!n;
+  if (n) champ.value = n;
+  else if (state.profil) champ.value = state.profil.objectif_seances_semaine ?? SEANCES_SEMAINE_DEFAUT;
+  $("#profil-seances-note").hidden = !n;
+  $("#profil-seances-note").textContent = n ? `Réglé par ton programme : ${pluriel(n, "séance")}.` : "";
+}
 
 function poidsObjectif() {
   const v = Number(state.profil?.poids_objectif_kg);
@@ -1995,6 +2011,7 @@ function renderProgrammeSemaine() {
 
 function renderProgrammeJour() {
   renderHeroSeance();
+  syncSeancesProfil();
   if (!$("#form-programme").hidden) renderProgrammeChoix();
   $("#programme-jour").hidden = !state.programme.length;
   if (!state.programme.length) return;
@@ -2382,7 +2399,12 @@ async function loadSeancesJour() {
   state.seancesJour = data || [];
 }
 
+// Nom affiché, déjà échappé pour le HTML : celui de la séance du programme quand elle en vient
+// (« Push », « Cardio et gainage »), sinon le type.
 function labelSeance(s) {
+  const p = s.programme_jour && programmeDuJour(Number(s.programme_jour));
+  // Le cardio « Puis » d'une séance de muscu (Push + 15 min de tapis) reste « Cardio ».
+  if (p && (s.type === "muscu" || !p.muscu.length)) return esc(p.nom);
   return s.type === "cardio" ? (s.notes === "circuit" ? "Circuit" : "Cardio") : "Musculation";
 }
 
@@ -2455,7 +2477,7 @@ function renderStreak() {
 
   const fait = joursFaits.size;
   $("#streak-fait").textContent = fait;
-  const objectif = Number(state.profil?.objectif_seances_semaine ?? SEANCES_SEMAINE_DEFAUT);
+  const objectif = objectifSeancesSemaine();
   $("#streak-objectif").textContent = objectif;
 
   // Tonnage de la semaine : la métrique qui bouge même quand la charge max, elle, ne bouge pas.
@@ -2724,13 +2746,31 @@ async function ouvrirHistoDetail(head) {
   detail.innerHTML = (lignes || `<div class="hd-row"><span>Pas de série détaillée</span></div>`) +
     `<div class="hd-foot">` +
       (peutRefaire ? `<button type="button" class="hd-redo" data-id="${seanceId}" data-date="${li.dataset.date}">Refaire cette séance</button>` : "") +
-      `<button type="button" class="hd-del" data-id="${seanceId}" data-label="${label}">Supprimer la séance</button>` +
+      `<button type="button" class="hd-del" data-id="${seanceId}" data-label="${esc(label)}">Supprimer la séance</button>` +
     `</div>`;
 }
 
 // ---------------- PROGRESSION DE FORCE ----------------
 
-$("#force-exercice").addEventListener("change", renderForceChart);
+let forceChoisi = false; // vrai une fois l'exercice de Progrès choisi (automatiquement ou à la main)
+$("#force-exercice").addEventListener("change", () => { forceChoisi = true; renderForceChart(); });
+
+// À la première ouverture de Progrès : l'exercice de muscu le plus fait (en séries, sur les
+// 400 dernières), plutôt que le premier de la liste, qui n'a souvent aucune donnée.
+async function choisirExerciceForce() {
+  const sel = $("#force-exercice");
+  const { data } = await sb.from("series")
+    .select("exercice_id, seances!inner(user_id)")
+    .eq("seances.user_id", state.user.id)
+    .order("created_at", { ascending: false })
+    .limit(400);
+  const compte = {};
+  for (const r of data || []) compte[r.exercice_id] = (compte[r.exercice_id] || 0) + 1;
+  const meilleur = Object.keys(compte)
+    .filter((id) => [...sel.options].some((o) => o.value === id))
+    .sort((a, b) => compte[b] - compte[a])[0];
+  if (meilleur) sel.value = meilleur;
+}
 
 // Le suivi des records se règle ici, sur l'exercice qu'on est en train de regarder :
 // c'est le seul écran où la question « est-ce que je veux suivre ma force là-dessus ? » se pose.
@@ -2757,6 +2797,7 @@ $("#force-suivi").addEventListener("click", async () => {
 });
 
 async function renderForceChart() {
+  if (!forceChoisi) { forceChoisi = true; await choisirExerciceForce(); } // une seule fois
   renderForceSuivi();
   const exerciceId = $("#force-exercice").value;
   if (!exerciceId) return;
