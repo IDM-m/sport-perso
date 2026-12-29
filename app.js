@@ -22,6 +22,8 @@ const state = {
   dernieresPerfs: {}, // { [exerciceId]: {date, sets:[{poids,reps,pause}]} | null } — cache "la dernière fois"
   reprises: [], // dernières séances de muscu (avec leurs séries), rechargeables d'un tap
   programme: [], // programme de la semaine : [{jour (1 = lundi), nom, orientation, muscu:[…], cardio}]
+  muscuProgramme: null, // séance du programme (son numéro de jour) chargée dans le formulaire muscu
+  cardioProgramme: null, // idem pour le formulaire cardio
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -1404,6 +1406,7 @@ function updateCardioCalc() {
 $("#cardio-exercice").addEventListener("change", (e) => {
   if (e.target.value === "__new__") { openNewExoForm("cardio", "cardio"); return; }
   cardioPrevValue = e.target.value;
+  state.cardioProgramme = null; // un autre exercice choisi à la main : plus le cardio du programme
   updateCardioCalc();
 });
 $("#cardio-duree").addEventListener("input", updateCardioCalc);
@@ -1421,7 +1424,9 @@ $("#cardio-save").addEventListener("click", async (e) => {
     await enregistrerSeance({
       type: "cardio", duree_min: duree, calories_brulees: cal, series: [],
       records: [{ type_record: "calories_seance", valeur: cal, exercice_id: exerciceId }],
+      programme_jour: state.cardioProgramme,
     }, "Séance enregistrée ✓");
+    state.cardioProgramme = null;
     setLS(LS_LAST_CARDIO, { exerciceId, duree });
     $("#cardio-duree").value = "";
     updateCardioCalc();
@@ -1439,7 +1444,7 @@ $("#cardio-save").addEventListener("click", async (e) => {
 const DRAFT_MAX_AGE_MS = 20 * 3600 * 1000; // une séance ne dure pas plus longtemps : au-delà, le brouillon est abandonné
 
 function persistMuscuDraft() {
-  if (state.muscuSeries.length) setLS(LS_DRAFT_MUSCU, { savedAt: Date.now(), series: state.muscuSeries });
+  if (state.muscuSeries.length) setLS(LS_DRAFT_MUSCU, { savedAt: Date.now(), series: state.muscuSeries, programme: state.muscuProgramme });
   else clearMuscuDraft();
 }
 function clearMuscuDraft() {
@@ -1486,6 +1491,7 @@ function ensureInitialMuscuBlock() {
   const draft = lireMuscuDraft();
   if (draft) {
     state.muscuSeries = draft;
+    state.muscuProgramme = getLS(LS_DRAFT_MUSCU, null)?.programme ?? null;
     if (saisieEnCours()) showToast("Saisie en cours restaurée");
   } else {
     const muscu = state.exercices.filter((x) => x.type === "muscu");
@@ -1868,6 +1874,7 @@ $("#muscu-save").addEventListener("click", async (e) => {
       volume_kg: volumeMuscu(series),
       series: series.map((r) => ({ exercice_id: r.exerciceId, repetitions: Math.round(r.reps), poids_kg: Number(r.poidsKg) || 0, pause_sec: Math.round(r.pauseSec || 0) })),
       records,
+      programme_jour: state.muscuProgramme,
     }, "Séance enregistrée ✓");
 
     // Mémorise les valeurs et exercices utilisés pour préremplir la prochaine séance
@@ -1884,6 +1891,7 @@ $("#muscu-save").addEventListener("click", async (e) => {
 
     state.dernieresPerfs = {};
     state.muscuSeries = [];
+    state.muscuProgramme = null;
     clearMuscuDraft();
     stopRest();
     renderSerieRows();
@@ -1940,39 +1948,47 @@ function libelleCardio(c) {
 
 // Le jour affiché dans la carte : aujourd'hui par défaut, ou celui touché dans la bande de la semaine.
 let programmeJourVu = null;
-const jourVu = () => programmeJourVu ?? jourSemaine();
+const jourVu = () => programmeJourVu ?? seanceParDefaut();
 
-// Ce qui a déjà été fait ce jour-là de la semaine en cours (muscu / cardio-circuit).
+// Ce qui a déjà été fait de cette séance du programme cette semaine (muscu / cardio), quel que
+// soit le jour : chaque séance enregistrée depuis le programme garde son numéro (programme_jour).
 function faitLeJour(jour) {
-  const d = startOfWeek(new Date());
-  d.setDate(d.getDate() + jour - 1);
-  const dStr = toDateStr(d);
-  const seances = state.seancesSemaine.filter((s) => s.date === dStr);
+  const seances = state.seancesSemaine.filter((s) => Number(s.programme_jour) === jour);
   return { muscu: seances.some((s) => s.type === "muscu"), cardio: seances.some((s) => s.type === "cardio") };
+}
+// Une séance est faite quand sa muscu l'est (ou son cardio, pour une séance sans muscu).
+function seanceFaite(p) {
+  const f = faitLeJour(p.jour);
+  return p.muscu.length ? f.muscu : f.cardio;
+}
+// Les séances qui se cochent : celles avec de la muscu ou un cardio chargeable. Un jour de repos
+// (texte libre seul, « Marche ou mobilité ») n'est pas une séance à faire.
+const seancesProgramme = () => state.programme.filter((p) => p.muscu.length || p.cardio?.type === "cardio");
+// Celle à proposer : celle prévue aujourd'hui si elle reste à faire, sinon la première qui reste.
+function seanceParDefaut() {
+  const auj = programmeDuJour(jourSemaine());
+  if (auj && seancesProgramme().includes(auj) && !seanceFaite(auj)) return auj.jour;
+  return seancesProgramme().find((p) => !seanceFaite(p))?.jour ?? jourSemaine();
 }
 
 // Durée de la muscu prévue : 3 s par répétition + le repos de chaque série.
 const dureeProgrammeMin = (muscu) => Math.round(muscu.reduce((t, r) => t + Number(r.reps) * 3 + Number(r.pause_sec), 0) / 60);
 
+// Les séances de la semaine, à faire dans l'ordre qu'on veut : celles qui restent d'abord,
+// les faites (✓) en bas. Un tap montre la séance dans la carte, avec ses boutons pour la charger.
 function renderProgrammeSemaine() {
-  const aujourdHui = jourSemaine();
-  const lettres = ["L", "M", "M", "J", "V", "S", "D"];
-  $("#programme-semaine").innerHTML = lettres.map((lettre, i) => {
-    const jour = i + 1;
-    const p = programmeDuJour(jour);
-    const fait = faitLeJour(jour);
-    const complet = p && (p.muscu.length ? fait.muscu : fait.cardio);
-    const classes = [
-      "ps-jour",
-      jour === aujourdHui && "is-today",
-      jour === jourVu() && "is-selected",
-      complet && "is-done",
-      jour < aujourdHui && !complet && "is-past",
-      (!p || !p.muscu.length) && "is-rest",
-    ].filter(Boolean).join(" ");
-    return `<button type="button" class="${classes}" data-jour="${jour}" aria-pressed="${jour === jourVu()}" aria-label="${NOMS_JOURS[jour]} : ${p ? esc(p.nom) : "rien de prévu"}${complet ? ", faite" : ""}">
-      <span class="ps-lettre">${lettre}</span>
-      <span class="ps-nom">${complet ? "✓" : p ? esc(p.nom).replace(" ", "<br>") : "–"}</span>
+  const seances = seancesProgramme();
+  const faites = seances.filter(seanceFaite);
+  const ordre = [...seances.filter((p) => !seanceFaite(p)), ...faites];
+  $("#programme-label").textContent = `Cette semaine · ${faites.length} / ${seances.length} faite${faites.length > 1 ? "s" : ""}`;
+  $("#programme-semaine").innerHTML = ordre.map((p) => {
+    const faite = seanceFaite(p);
+    const choisie = p.jour === jourVu();
+    const detail = p.muscu.length ? `${pluriel(resumeProgrammeMuscu(p.muscu).length, "exo")} · ~${dureeProgrammeMin(p.muscu)} min` : libelleCardio(p.cardio);
+    const classes = ["ps-seance", faite && "is-done", choisie && "is-selected"].filter(Boolean).join(" ");
+    return `<button type="button" class="${classes}" data-jour="${p.jour}" aria-pressed="${choisie}" aria-label="${esc(p.nom)}${faite ? ", faite cette semaine" : ", à faire"}">
+      <span class="ps-check" aria-hidden="true">${faite ? "✓" : ""}</span>
+      <span class="ps-txt"><b>${esc(p.nom)}</b><small>${p.orientation ? `${esc(p.orientation)} · ` : ""}${esc(detail)}</small></span>
     </button>`;
   }).join("");
 }
@@ -1987,8 +2003,6 @@ function renderProgrammeJour() {
   const jour = jourVu();
   const p = programmeDuJour(jour);
   const fait = faitLeJour(jour);
-  const nomJour = NOMS_JOURS[jour].charAt(0).toUpperCase() + NOMS_JOURS[jour].slice(1);
-  $("#programme-label").textContent = jour === jourSemaine() ? `Aujourd'hui · ${nomJour}` : jour === jourSemaine() % 7 + 1 ? `Demain · ${nomJour}` : nomJour;
 
   const muscu = p?.muscu || [];
   const lignes = resumeProgrammeMuscu(muscu); // un superset compte pour une ligne, comme à l'écran
@@ -2028,18 +2042,24 @@ function renderProgrammeJour() {
 function renderHeroSeance() {
   const brut = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   $("#hero-date").textContent = brut.charAt(0).toUpperCase() + brut.slice(1);
-  const p = programmeDuJour(jourSemaine());
   const btn = $("#hero-seance");
-  btn.hidden = !p;
-  if (!p) return;
-  const fait = faitLeJour(jourSemaine());
-  const complet = p.muscu.length ? fait.muscu : fait.cardio;
-  $("#hero-seance-label").textContent = complet ? "Séance du jour · faite ✓" : "Séance du jour";
-  $("#hero-seance-nom").textContent = p.orientation ? `${p.nom} · ${p.orientation}` : p.nom;
-  $("#hero-seance-meta").textContent = p.muscu.length
-    ? `${pluriel(resumeProgrammeMuscu(p.muscu).length, "exo")} · ~${dureeProgrammeMin(p.muscu)} min`
-    : libelleCardio(p.cardio);
-  btn.classList.toggle("is-done", !!complet);
+  const seances = seancesProgramme();
+  btn.hidden = !seances.length;
+  if (!seances.length) return;
+  const nbFaites = seances.filter(seanceFaite).length;
+  const complet = nbFaites === seances.length;
+  const p = programmeDuJour(seanceParDefaut());
+  $("#hero-seance-label").textContent = `Séances de la semaine · ${nbFaites} / ${seances.length}`;
+  if (complet || !p) {
+    $("#hero-seance-nom").textContent = "Semaine terminée ✓";
+    $("#hero-seance-meta").textContent = "Toutes tes séances sont faites";
+  } else {
+    $("#hero-seance-nom").textContent = p.orientation ? `${p.nom} · ${p.orientation}` : p.nom;
+    $("#hero-seance-meta").textContent = p.muscu.length
+      ? `${pluriel(resumeProgrammeMuscu(p.muscu).length, "exo")} · ~${dureeProgrammeMin(p.muscu)} min`
+      : libelleCardio(p.cardio);
+  }
+  btn.classList.toggle("is-done", complet);
 }
 $("#hero-seance").addEventListener("click", () => {
   programmeJourVu = null;
@@ -2049,11 +2069,11 @@ $("#hero-seance").addEventListener("click", () => {
 });
 
 $("#programme-semaine").addEventListener("click", (e) => {
-  const btn = e.target.closest(".ps-jour");
+  const btn = e.target.closest(".ps-seance");
   if (!btn) return;
-  const jour = Number(btn.dataset.jour);
-  programmeJourVu = jour === jourSemaine() ? null : jour;
+  programmeJourVu = Number(btn.dataset.jour);
   renderProgrammeJour();
+  $("#programme-nom").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 
 // Séries du programme avec la charge de la dernière fois (série par série), pour n'avoir
@@ -2076,15 +2096,18 @@ async function chargerProgrammeMuscu(p) {
   const series = await seriesDepuisProgramme(p);
   if (!series.length) return false;
   if (!chargerSeriesDansFormulaire(series, `${p.nom} chargé`)) return false;
+  state.muscuProgramme = p.jour;
+  persistMuscuDraft();
   setSeanceType("muscu");
   return true;
 }
 
-function chargerProgrammeCardio(c, { silencieux = false } = {}) {
+function chargerProgrammeCardio(c, { silencieux = false, jour = null } = {}) {
   if (c.type === "cardio") {
     const sel = $("#cardio-exercice");
     if (![...sel.options].some((o) => o.value === c.exercice_id)) return;
     sel.value = cardioPrevValue = c.exercice_id;
+    state.cardioProgramme = jour;
     $("#cardio-duree").value = c.duree;
     updateCardioCalc();
     setSeanceType("cardio");
@@ -2113,10 +2136,11 @@ async function preparerSeanceDuJour() {
     const series = await seriesDepuisProgramme(p);
     if (!series.length || occupe()) return;
     state.muscuSeries = series;
+    state.muscuProgramme = p.jour;
     renderSerieRows();
     setSeanceType("muscu");
   } else if (!p.muscu.length && p.cardio?.type === "cardio" && !fait.cardio) {
-    chargerProgrammeCardio(p.cardio, { silencieux: true });
+    chargerProgrammeCardio(p.cardio, { silencieux: true, jour: p.jour });
   }
 }
 
@@ -2135,7 +2159,7 @@ $("#programme-load-muscu").addEventListener("click", async () => {
 $("#programme-load-cardio").addEventListener("click", () => {
   const p = programmeDuJour(jourVu());
   if (!p?.cardio) return;
-  chargerProgrammeCardio(p.cardio);
+  chargerProgrammeCardio(p.cardio, { jour: p.jour });
   $("#seance-form-card").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 
@@ -2153,7 +2177,7 @@ function renderProgrammeChoix() {
   $("#programme-choix").innerHTML = seances.map((p) => {
     const lignes = resumeProgrammeMuscu(p.muscu);
     const aujourdhui = p.jour === jourSemaine();
-    const faite = faitLeJour(p.jour).muscu && p.jour <= jourSemaine();
+    const faite = faitLeJour(p.jour).muscu;
     const exos = [...new Set(p.muscu.map((r) => nom(r.exercice_id)))];
     const apercu = exos.slice(0, 3).join(", ") + (exos.length > 3 ? `, +${exos.length - 3}` : "");
     const badge = faite ? `<span class="programme-fait">✓ Faite</span>` : aujourdhui ? `<span class="pcs-auj">Aujourd'hui</span>` : "";
@@ -2275,6 +2299,7 @@ function renderReprises() {
 // Remplace la saisie par ces séries (séance passée, modèle…), après confirmation si on écrase du travail.
 function chargerSeriesDansFormulaire(series, message) {
   if (saisieEnCours() && !confirm("Remplacer la saisie en cours ?")) return false;
+  state.muscuProgramme = null; // une autre source (séance passée, modèle) : plus la séance du programme
   state.muscuSeries = series.map(({ exerciceId, reps, poidsKg, pauseSec, cible }) => ({ exerciceId, reps, poidsKg, pauseSec, ...(cible ? { cible } : {}) }));
   stopRest();
   renderSerieRows();
@@ -2307,6 +2332,7 @@ async function refaireSeance(seanceId, dateStr) {
 $("#muscu-clear").addEventListener("click", () => {
   if (saisieEnCours() && !confirm("Vider la séance en cours ?")) return;
   state.muscuSeries = [];
+  state.muscuProgramme = null;
   clearMuscuDraft();
   stopRest();
   renderSerieRows();

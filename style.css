@@ -757,30 +757,27 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
     var(--surface);
 }
 
-/* Bande de la semaine : un bouton par jour, aujourd'hui en orange comme sur le dashboard */
-.programme-semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 18px; }
-.ps-jour {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0;
-  padding: 7px 2px 6px; border-radius: 10px; cursor: pointer;
-  background: var(--surface-hi); border: 1px solid var(--border-soft); color: var(--text-dim);
-  transition: border-color 0.15s var(--ease), background 0.15s var(--ease), color 0.15s var(--ease);
+/* Les séances de la semaine : une ligne par séance, à faire dans l'ordre qu'on veut. Les faites
+   (✓ vert) descendent en bas ; celle montrée dans la carte est entourée d'orange. */
+.programme-semaine { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.ps-seance {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; text-align: left;
+  padding: 8px 12px; border-radius: 12px; cursor: pointer;
+  background: var(--surface-hi); border: 1px solid var(--border-soft); color: var(--text);
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
-.ps-jour:hover { border-color: var(--border); color: var(--text); }
-.ps-lettre { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: var(--text-faint); }
-/* Nom sur deux lignes (« Push » / « A ») : à 375 px de large, une colonne fait ~44 px. */
-.ps-nom {
-  font-family: 'Space Grotesk', sans-serif; font-size: 11px; font-weight: 600; line-height: 1.15;
-  min-height: 2.3em; display: flex; align-items: center; text-align: center;
-  max-width: 100%; overflow: hidden; overflow-wrap: anywhere;
+.ps-seance:hover { border-color: var(--border); }
+.ps-check {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid var(--border); color: #0b0f0d; font-size: 13px; font-weight: 700;
 }
-.ps-jour.is-rest .ps-nom { font-weight: 400; color: var(--text-faint); }
-.ps-jour.is-past { opacity: 0.55; }
-.ps-jour.is-done { background: rgba(110,231,183,0.08); border-color: rgba(110,231,183,0.3); }
-.ps-jour.is-done .ps-nom { color: var(--green); font-size: 13px; }
-.ps-jour.is-today { border-color: var(--orange); }
-.ps-jour.is-today .ps-lettre { color: var(--orange); }
-.ps-jour.is-selected { background: var(--surface-hi-2); color: var(--text); box-shadow: 0 0 0 3px rgba(255,90,54,0.12); }
-.ps-jour.is-selected:not(.is-today) { border-color: var(--text-dim); box-shadow: 0 0 0 3px rgba(242,245,243,0.06); }
+.ps-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ps-txt b { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.ps-txt small { font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-seance.is-done { background: rgba(110,231,183,0.06); border-color: rgba(110,231,183,0.25); }
+.ps-seance.is-done .ps-check { background: var(--green); border-color: var(--green); }
+.ps-seance.is-done .ps-txt b { color: var(--text-dim); }
+.ps-seance.is-selected { border-color: var(--orange); background: var(--surface-hi-2); box-shadow: 0 0 0 3px rgba(255,90,54,0.12); }
 
 .programme-titre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .programme-meta { margin: 6px 0 12px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-faint); }
