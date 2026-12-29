@@ -349,3 +349,20 @@ body.panneau-ouvert .rest-timer { display: none; }
 
 /* Champ réglé ailleurs (séances par semaine, quand un programme existe) */
 .field input:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Cartes du moment en haut de l'accueil : palier, rappel de pesée, bilan du dimanche */
+.alerte-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.alerte-card[hidden], .bilan-semaine[hidden] { display: none; }
+.alerte-texte { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.35; }
+.alerte-card .btn { flex: none; min-height: 44px; }
+.palier-card { border-color: rgba(110,231,183,0.35); }
+.bilan-semaine-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+.bilan-semaine-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); font-size: 15px; }
+.bilan-semaine-liste li b { font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+.bilan-semaine-liste li.ok b { color: var(--green); }
+.bilan-semaine-liste li.warn b { color: var(--orange-soft); }
+.bilan-semaine-conseil { margin: 12px 0; font-size: 15px; line-height: 1.45; color: var(--text); }
+
+/* Repères des paliers de 3 kg sur la barre « Le trajet » */
+.journey-paliers { position: absolute; inset: 0; pointer-events: none; }
+.journey-palier { position: absolute; top: 50%; width: 2px; height: 16px; transform: translate(-50%, -50%); background: var(--text-dim); border-radius: 1px; }

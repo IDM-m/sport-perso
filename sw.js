@@ -1,10 +1,10 @@
 // Service worker : rend l'app installable et lui permet de s'ouvrir sans réseau.
 // Réseau d'abord (une mise en ligne est visible tout de suite), cache en secours.
 // Les lectures Supabase passent par le réseau d'abord ; leur dernière réponse sert hors ligne.
-const CACHE = "sport-v2";
+const CACHE = "sport-v3";
 const DONNEES = "sport-data"; // effacé à la déconnexion
 const API = "robrtprxqqmlzogymrps.supabase.co";
-const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "app.js", "extras.css", "outbox.js", "salle.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "manifest.json", "icons/icon-192.png"];
+const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "app.js", "extras.css", "outbox.js", "salle.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "manifest.json", "icons/icon-192.png"];
 const HOTES_EN_CACHE = [self.location.host, "cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {

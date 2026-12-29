@@ -152,6 +152,22 @@
         </button>
       </div>
 
+      <!-- Cartes du moment : palier franchi, pesée oubliée, bilan du dimanche (semaine.js) -->
+      <div class="card alerte-card palier-card" id="palier-atteint" hidden>
+        <p class="alerte-texte"><span aria-hidden="true">🎉</span> <b id="palier-atteint-texte"></b></p>
+        <button type="button" class="btn btn-ghost" id="palier-atteint-ok">Super</button>
+      </div>
+      <div class="card alerte-card" id="rappel-pesee" hidden>
+        <p class="alerte-texte"><span aria-hidden="true">⚖️</span> <b id="rappel-pesee-texte"></b></p>
+        <button type="button" class="btn btn-primary" id="rappel-pesee-btn">Me peser</button>
+      </div>
+      <section class="card bilan-semaine" id="bilan-semaine" aria-labelledby="bilan-semaine-titre" hidden>
+        <h3 class="card-label" id="bilan-semaine-titre">Ta semaine</h3>
+        <ul class="bilan-semaine-liste" id="bilan-semaine-liste"></ul>
+        <p class="bilan-semaine-conseil" id="bilan-semaine-conseil"></p>
+        <button type="button" class="btn btn-ghost btn-block" id="bilan-semaine-vu">Vu</button>
+      </section>
+
       <div class="journey-card">
         <div class="journey-head">
           <span class="journey-label">Le trajet</span>
@@ -159,6 +175,7 @@
         </div>
         <div class="journey-track">
           <div class="journey-fill" id="journey-fill"></div>
+          <div class="journey-paliers" id="journey-paliers" aria-hidden="true"></div>
           <div class="journey-marker" id="journey-marker">
             <span class="journey-marker-value" id="journey-marker-value">—</span>
           </div>
@@ -813,5 +830,6 @@
 <script src="composition.js"></script>
 <script src="corps3d.js"></script>
 <script src="coach.js"></script>
+<script src="semaine.js"></script>
 </body>
 </html>
