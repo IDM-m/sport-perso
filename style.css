@@ -378,7 +378,7 @@ button { font-family: inherit; }
 }
 .hero-ring-center b { font-family: 'JetBrains Mono', monospace; font-size: 27px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .hero-ring-center span { font-size: 11px; color: var(--text-dim); }
-.hero-ring-center small { font-size: 10px; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; margin-top: 3px; }
+.hero-ring-center small { font-size: 11px; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; margin-top: 3px; }
 .hero-ring.is-done .hero-ring-center b { color: var(--green); }
 .hero-ring.is-surplus .hero-ring-center b { color: var(--orange); }
 
@@ -557,7 +557,7 @@ button { font-family: inherit; }
 .streak-dot {
   width: 28px; height: 28px; border-radius: 8px; background: var(--surface-hi);
   border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 600; color: var(--text-faint);
+  font-size: 11px; font-weight: 600; color: var(--text-faint);
   transition: all 0.2s var(--ease);
 }
 .streak-dot.done {
@@ -609,7 +609,7 @@ button { font-family: inherit; }
   background: var(--surface-hi-2); border: 1px solid var(--border-soft);
 }
 .date-pill b { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; line-height: 1; color: var(--text); }
-.date-pill small { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); line-height: 1.1; }
+.date-pill small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); line-height: 1.1; }
 li.is-muscu .date-pill { background: rgba(110,231,183,0.1); border-color: rgba(110,231,183,0.22); }
 li.is-cardio .date-pill { background: rgba(255,90,54,0.1); border-color: rgba(255,90,54,0.22); }
 li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(255,194,75,0.22); }
@@ -684,7 +684,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 .exo-block.ss-next { border-top-left-radius: 5px; border-top-right-radius: 5px; margin-top: -8px; }
 .exo-block.ss-first::after {
   content: "superset"; position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); z-index: 1;
-  font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; line-height: 16px;
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; line-height: 16px;
   color: var(--orange-soft); background: var(--surface); border: 1px solid rgba(255,194,75,0.3);
   padding: 0 7px; border-radius: 999px;
 }
@@ -708,7 +708,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 
 .exo-block-rows { display: flex; flex-direction: column; gap: 8px; }
 .serie-row { display: grid; grid-template-columns: repeat(3, 1fr) 40px; gap: 8px; align-items: end; }
-.serie-field { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; color: var(--text-dim); }
+.serie-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-dim); }
 .serie-field input {
   background: var(--surface-hi-2); border: 1px solid var(--border); border-radius: 8px;
   padding: 8px; color: var(--text); font-size: 13px; width: 100%; font-family: inherit;
@@ -747,7 +747,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 .reprise-chip b { font-size: 13px; font-family: 'Space Grotesk', sans-serif; }
 .reprise-chip b i { color: var(--text-faint); font-style: normal; font-weight: 400; font-family: 'Inter', sans-serif; font-size: 11px; margin-left: 6px; }
 .reprise-chip span { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.reprise-chip small { font-size: 10.5px; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; }
+.reprise-chip small { font-size: 11.5px; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; }
 
 /* Séance du jour : ce que prévoit le programme, chargeable d'un tap */
 .programme-jour[hidden], .programme-jour [hidden] { display: none; }
@@ -784,7 +784,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 .programme-meta:empty { margin-bottom: 14px; }
 .programme-titre b { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .programme-tag {
-  font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+  font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
   color: var(--orange); background: rgba(255,90,54,0.1); border: 1px solid rgba(255,90,54,0.25);
   padding: 4px 8px; border-radius: 999px;
 }
@@ -800,14 +800,14 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 }
 .programme-exos li:last-child { border-bottom: none; }
 .programme-exos li i {
-  font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text-faint);
+  font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--text-faint);
   width: 22px; height: 22px; border-radius: 7px; background: var(--surface-hi); border: 1px solid var(--border-soft);
   display: flex; align-items: center; justify-content: center;
 }
 .programme-exos li span { color: var(--text); min-width: 0; line-height: 1.3; }
 .programme-exos li small {
   display: inline-block; margin-left: 6px; vertical-align: 1px;
-  font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
   color: var(--orange-soft); background: rgba(255,194,75,0.1); padding: 2px 5px; border-radius: 5px;
 }
 .programme-exos li b { font-family: 'JetBrains Mono', monospace; font-weight: 500; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
@@ -824,7 +824,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 }
 .programme-cardio.is-libre .pc-icone { background: rgba(110,231,183,0.1); }
 .pc-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; font-weight: 500; }
-.pc-texte small { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); }
+.pc-texte small { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); }
 
 .programme-actions { display: flex; gap: 8px; }
 .programme-actions .btn { flex: 1; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
@@ -844,7 +844,7 @@ li.is-circuit .date-pill { background: rgba(255,194,75,0.1); border-color: rgba(
 .pcs-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pcs-head b { font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
 .pcs-auj {
-  font-size: 10.5px; font-weight: 600; color: var(--orange); background: rgba(255,90,54,0.12);
+  font-size: 11.5px; font-weight: 600; color: var(--orange); background: rgba(255,90,54,0.12);
   padding: 3px 8px; border-radius: 999px; margin-left: auto;
 }
 .pcs-head .programme-fait { margin-left: auto; }
@@ -1198,7 +1198,7 @@ body.rest-on .views { padding-bottom: 88px; }
 .b7-bar i { display: block; height: 100%; border-radius: 3px; transition: width 0.6s var(--ease); }
 .b7-bar i.ok { background: var(--green); }
 .b7-bar i.warn { background: var(--orange); }
-.bilan7-list .b7-detail { grid-area: detail; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+.bilan7-list .b7-detail { grid-area: detail; color: var(--text-faint); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
 .bilan7-list b { grid-area: val; font-family: 'JetBrains Mono', monospace; font-weight: 700; text-align: right; min-width: 48px; }
 .bilan7-list b.ok, .poids-stats b.ok { color: var(--green); }
 .bilan7-list b.warn, .poids-stats b.warn { color: var(--orange); }
@@ -1229,7 +1229,7 @@ body.rest-on .views { padding-bottom: 88px; }
   }
   .bn-btn {
     flex: 1; min-width: 0; background: none; border: none; color: var(--text-faint);
-    font-family: inherit; font-size: 10.5px; font-weight: 500; cursor: pointer;
+    font-family: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; gap: 3px;
     padding: 4px 0 2px;
     transition: color 0.15s var(--ease);
