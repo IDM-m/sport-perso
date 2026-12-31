@@ -107,12 +107,7 @@ button { font-family: inherit; }
   gap: 10px;
   justify-content: center;
 }
-.auth-brand .accent {
-  background: linear-gradient(120deg, var(--green), #9FF2CE);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.auth-brand .accent { color: var(--green); }
 
 .auth-sub {
   text-align: center;
@@ -523,7 +518,7 @@ button { font-family: inherit; }
 }
 .cal-bar-seg { height: 100%; flex-shrink: 0; transition: width 0.6s var(--ease), background 0.2s var(--ease); }
 .cal-seg-meta { background: #4C6B62; }
-.cal-seg-sport { background: var(--green); box-shadow: 0 0 8px rgba(110,231,183,0.5); }
+.cal-seg-sport { background: var(--green); }
 .cal-seg-marche { background: #3E8F6E; }
 .cal-seg-eau { background: linear-gradient(90deg, #3BA9D4, var(--water)); }
 .cal-seg-prot { background: linear-gradient(90deg, #C98A3B, var(--orange-soft)); }
@@ -542,7 +537,7 @@ button { font-family: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot-meta { background: #4C6B62; }
 .dot-marche { background: #3E8F6E; }
-.dot-sport { background: var(--green); box-shadow: 0 0 8px rgba(110,231,183,0.6); }
+.dot-sport { background: var(--green); }
 .dot-corr { background: transparent; border: 1px dashed var(--text-dim); }
 .legend-item[hidden] { display: none; }
 

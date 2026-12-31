@@ -581,7 +581,7 @@ $$(".btn-copy").forEach((btn) => {
       btn.textContent = "Copié ✓";
       setTimeout(() => (btn.textContent = avant), 1500);
     } catch {
-      showToast("Copie impossible — sélectionne le texte à la main");
+      showToast("Copie impossible : sélectionne le texte à la main");
     }
   });
 });
@@ -611,7 +611,7 @@ $("#sc-test").addEventListener("click", async () => {
       body: JSON.stringify({ p_api_key: apiKey }),
     });
     if (r.ok) {
-      result.textContent = "Connexion OK ✓ — le raccourci pourra envoyer tes données.";
+      result.textContent = "Connexion OK ✓, le raccourci pourra envoyer tes données.";
     } else {
       result.classList.add("is-error");
       result.textContent = `Échec (${r.status}) : ${await r.text()}`;
@@ -992,7 +992,7 @@ function renderWeightChart() {
     dateEstim.setDate(dateEstim.getDate() + joursProjection);
     const dateLabel = dateEstim.toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
     $("#projection-note").textContent = joursProjection > PROJECTION_JOURS_MAX
-      ? `À ce rythme (${objectifDeficit()} kcal/j), l'objectif prendrait plus de 3 ans — vise un déficit plus soutenable.`
+      ? `À ce rythme (${objectifDeficit()} kcal/j), l'objectif prendrait plus de 3 ans : vise un déficit plus soutenable.`
       : `Projection théorique (pointillés) : ${objectifDeficit()} kcal/j de déficit tenus chaque jour ≈ ${dateLabel} (${joursProjection} jours). La carte « Estimation » suit, elle, ton rythme réel.`;
   } else {
     $("#projection-note").textContent = "";
@@ -1288,7 +1288,7 @@ function renderNutrition() {
   const n = state.nutritionJour;
   remplirSaisieNutrition();
   if (!n) {
-    $("#nutrition-today").innerHTML = `<p class="empty-row">Aucune donnée pour aujourd'hui — la synchro passe chaque soir, ou saisis tes valeurs ci-dessous.</p>`;
+    $("#nutrition-today").innerHTML = `<p class="empty-row">Aucune donnée pour aujourd'hui. La synchro passe chaque soir, ou saisis tes valeurs ci-dessous.</p>`;
   } else {
     const sourceLabel = n.source === "manuel" ? "✏️ Saisi manuellement" : "🔄 Synchronisé depuis Apple Santé";
     $("#nutrition-today").innerHTML = `
@@ -1310,7 +1310,7 @@ function renderNutrition() {
   $("#prot-note").textContent = !cible
     ? "Renseigne ton poids objectif dans Profil pour calculer ta cible de protéines."
     : !prot
-    ? `Cible : ${fmtKg(PROT_G_PAR_KG_OBJECTIF)} g × ${fmtKg(poidsRefProteines())} kg (${poidsObjectif() ? "poids objectif" : "poids actuel"}) — le levier pour garder le muscle en déficit.`
+    ? `Cible : ${fmtKg(PROT_G_PAR_KG_OBJECTIF)} g × ${fmtKg(poidsRefProteines())} kg (${poidsObjectif() ? "poids objectif" : "poids actuel"}), le levier pour garder le muscle en déficit.`
     : prot >= cible
       ? "Cible de protéines atteinte 💪"
       : `Encore ${Math.round(cible - prot)} g pour atteindre la cible`;
@@ -1381,7 +1381,7 @@ function renderHydratation() {
   const parts = [`${fmt(o.base)} L de base (poids)`];
   if (o.sport > 0) parts.push(`+${fmt(o.sport)} L de sport (${Math.round(o.minutesSport)} min)`);
   if (o.marche > 0) parts.push(`+${fmt(o.marche)} L de marche (${o.pas.toLocaleString("fr-FR")} pas)`);
-  $("#nutri-hydra-detail").textContent = parts.join(" ") + (o.plafonne ? ` — plafonné à ${fmt(EAU_MAX_L)} L` : "");
+  $("#nutri-hydra-detail").textContent = parts.join(" ") + (o.plafonne ? `, plafonné à ${fmt(EAU_MAX_L)} L` : "");
 }
 
 // ---------------- CALCUL CALORIES ----------------
@@ -2603,8 +2603,8 @@ function noteActivite(act) {
       ? `Santé : ${r(act.actif)} kcal d'énergie active, dont ${r(act.autre)} kcal hors marche.`
       : `Santé : ${r(act.actif)} kcal d'énergie active.`;
   }
-  if (act.source === "sante_sans_pas") return `Santé : ${r(act.actif)} kcal sans le nombre de pas — la séance de l'app est ajoutée telle quelle.`;
-  return "Marche estimée depuis ton niveau d'activité (Profil) — la mesure Santé arrive avec la synchro du soir.";
+  if (act.source === "sante_sans_pas") return `Santé : ${r(act.actif)} kcal sans le nombre de pas : la séance de l'app est ajoutée telle quelle.`;
+  return "Marche estimée depuis ton niveau d'activité (Profil). La mesure Santé arrive avec la synchro du soir.";
 }
 
 // L'anneau se remplit vers l'objectif de déficit ; un surplus le colore en entier, en orange.

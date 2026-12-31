@@ -337,7 +337,7 @@
             </select>
           </label>
           <label class="field">
-            <span>Intensité (MET) — 3 léger, 5 modéré, 8+ intense</span>
+            <span>Intensité (MET) : 3 léger, 5 modéré, 8+ intense</span>
             <input type="number" id="new-exo-met" step="0.5" min="1" value="5">
           </label>
           <div class="new-exercice-actions">
@@ -733,9 +733,9 @@
           <li>Raccourcis → onglet <b>Automatisation</b> → <b>+</b> → <b>Heure de la journée</b> → en fin de soirée (ex. <b>23:30</b>), tous les jours, <b>Exécuter immédiatement</b> (sans confirmation).</li>
           <li>Pour chacune des 5 mesures ci-dessous, enchaîner le même trio d'actions :
             <ul class="shortcut-body-list">
-              <li><b>Rechercher les échantillons de santé</b> — le Type voulu, plus un filtre <b>Date de début · aujourd'hui</b>, <b>Limite</b> désactivée</li>
-              <li><b>Calculer les statistiques</b> — opération <b>Somme</b></li>
-              <li><b>Définir la variable</b> — le nom indiqué dans le tableau</li>
+              <li><b>Rechercher les échantillons de santé</b> : le Type voulu, plus un filtre <b>Date de début · aujourd'hui</b>, <b>Limite</b> désactivée</li>
+              <li><b>Calculer les statistiques</b> : opération <b>Somme</b></li>
+              <li><b>Définir la variable</b> : le nom indiqué dans le tableau</li>
             </ul>
           </li>
           <li><b>Obtenir le contenu de l'URL</b>, réglée avec les valeurs plus bas.</li>
@@ -754,25 +754,25 @@
         </div>
 
         <div class="shortcut-field">
-          <span class="shortcut-label">URL — méthode <b>POST</b></span>
+          <span class="shortcut-label">URL : méthode <b>POST</b></span>
           <div class="copy-row"><code id="sc-url">—</code><button class="btn-copy" type="button" data-copy="sc-url">Copier</button></div>
         </div>
 
         <div class="shortcut-field">
-          <span class="shortcut-label">Un seul en-tête à ajouter — <code>apikey</code></span>
+          <span class="shortcut-label">Un seul en-tête à ajouter : <code>apikey</code></span>
           <div class="copy-row"><code id="sc-anon">—</code><button class="btn-copy" type="button" data-copy="sc-anon">Copier</button></div>
           <p class="cal-bar-note">Le <code>Content-Type</code> est ajouté tout seul par Raccourcis dès que le corps est en JSON. En cas d'erreur 401, ajouter un second en-tête <code>Authorization</code> valant <code>Bearer</code> suivi de la même clé.</p>
         </div>
 
         <div class="shortcut-field">
-          <span class="shortcut-label">Corps de la requête — <b>JSON</b>, 6 champs</span>
+          <span class="shortcut-label">Corps de la requête : <b>JSON</b>, 6 champs</span>
           <ul class="shortcut-body-list">
-            <li><code>p_api_key</code> — Texte — <span class="sc-inline" id="sc-key">—</span> <button class="btn-copy" type="button" data-copy="sc-key">Copier</button></li>
-            <li><code>p_pas</code> — Nombre — variable <b>Pas</b></li>
-            <li><code>p_calories_marche</code> — Nombre — variable <b>CalMarche</b></li>
-            <li><code>p_calories</code> — Nombre — variable <b>Calories</b></li>
-            <li><code>p_proteines</code> — Nombre — variable <b>Proteines</b></li>
-            <li><code>p_eau_litres</code> — Nombre — variable <b>Eau</b></li>
+            <li><code>p_api_key</code> : Texte · <span class="sc-inline" id="sc-key">—</span> <button class="btn-copy" type="button" data-copy="sc-key">Copier</button></li>
+            <li><code>p_pas</code> : Nombre · variable <b>Pas</b></li>
+            <li><code>p_calories_marche</code> : Nombre · variable <b>CalMarche</b></li>
+            <li><code>p_calories</code> : Nombre · variable <b>Calories</b></li>
+            <li><code>p_proteines</code> : Nombre · variable <b>Proteines</b></li>
+            <li><code>p_eau_litres</code> : Nombre · variable <b>Eau</b></li>
           </ul>
           <p class="cal-bar-note">Pas besoin d'envoyer la date : le serveur prend la journée en cours (heure de Paris). Un champ vide ou à <b>0</b> (journée sans saisie dans l'app de nutrition) n'écrase jamais une valeur déjà enregistrée et ne compte pas comme un jour à 0 kcal. L'eau est acceptée en litres comme en millilitres.</p>
         </div>

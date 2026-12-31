@@ -82,7 +82,7 @@ async function renderSynchro() {
   };
   const [pas, repas] = await Promise.all([dernier("activite_jour", "sante_shortcut"), dernier("nutrition_jour", "yazio_shortcut")]);
   const dire = (d) => d ? `le ${dateDe(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "jamais";
-  $("#sync-etat").textContent = `Dernière synchro du téléphone — pas : ${dire(pas)} · nutrition : ${dire(repas)}.`;
+  $("#sync-etat").textContent = `Dernière synchro du téléphone · pas : ${dire(pas)} · nutrition : ${dire(repas)}.`;
   // Alerte seulement pour un raccourci qui a déjà fonctionné, puis s'est arrêté.
   const arrete = pas && joursEntre(pas, toDateStr()) > 2;
   $("#sync-alerte").hidden = !arrete;

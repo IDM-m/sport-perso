@@ -13,7 +13,9 @@
 .serie-field input { min-height: 44px; font-size: 16px; }
 .serie-done { height: 44px; }
 .muscu-clear { min-height: 44px; padding: 0 10px; margin: -4px 0 0; }
-#view-seance .date-mini, #view-seance select { min-height: 44px; }
+.date-mini, #view-seance select, #force-suivi { min-height: 44px; }
+.exo-up { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; }
+#tdee-annuler, .btn-copy { min-height: 44px; }
 
 /* « Réduire les animations » du téléphone : on coupe les apparitions et transitions. */
 @media (prefers-reduced-motion: reduce) {
@@ -359,7 +361,8 @@ body.panneau-ouvert .rest-timer { display: none; }
 }
 
 /* Liens-boutons dans le texte : zone de toucher d'au moins 24 px de haut (WCAG 2.5.8) */
-.b7-fill, .link-inline { display: inline-block; min-height: 24px; min-width: 24px; padding-block: 3px; }
+.link-inline { display: inline-block; min-height: 24px; min-width: 24px; padding-block: 3px; }
+.b7-fill { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 
 /* Libellé « Repos » lisible sur la barre de progression verte (contraste AA) */
 .rest-label { color: var(--text); opacity: 1; }
