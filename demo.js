@@ -172,7 +172,11 @@ function genererDonneesDemo() {
   db.programme_jours.push(
     { id: id("pj"), user_id: U, jour: 1, nom: "Push", orientation: "Force", muscu: series("push"), cardio: { type: "cardio", exercice_id: exo("Marche").id, duree: 15 } },
     { id: id("pj"), user_id: U, jour: 2, nom: "Cardio", orientation: "Endurance", muscu: [], cardio: { type: "cardio", exercice_id: exo("Course").id, duree: 30 } },
-    { id: id("pj"), user_id: U, jour: 3, nom: "Repos", orientation: null, muscu: [], cardio: repos },
+    { id: id("pj"), user_id: U, jour: 3, nom: "Maison · Circuit", orientation: "Endurance", muscu: [1, 2, 3].flatMap(() => [
+      { exercice_id: exo("Burpees").id, reps: 8, pause_sec: 20 },
+      { exercice_id: exo("Pompes").id, reps: 10, pause_sec: 20 },
+      { exercice_id: exo("Planche").id, reps: 30, pause_sec: 40 },
+    ]), cardio: { type: "cardio", exercice_id: exo("Corde à sauter").id, duree: 8 } },
     { id: id("pj"), user_id: U, jour: 4, nom: "Pull", orientation: "Force", muscu: series("pull"), cardio: { type: "cardio", exercice_id: exo("Marche").id, duree: 15 } },
     { id: id("pj"), user_id: U, jour: 5, nom: "Cardio", orientation: "Endurance", muscu: [], cardio: { type: "cardio", exercice_id: exo("Corde à sauter").id, duree: 20 } },
     { id: id("pj"), user_id: U, jour: 6, nom: "Haut du corps", orientation: "Volume", muscu: series("haut"), cardio: repos },

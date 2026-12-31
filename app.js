@@ -1581,6 +1581,7 @@ function renderSerieRows() {
   wireMuscuBlockEvents(blocks);
   appliquerDernieresPerfs();
   updateMuscuCalc();
+  window.majBoutonCircuit?.();
 }
 
 // ---------------- « LA DERNIÈRE FOIS » ----------------
