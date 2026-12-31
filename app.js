@@ -1718,6 +1718,29 @@ function chargeSemaineDansSeance(p, exerciceId) {
   return chargeSemaine(exerciceId, Math.max(0, ...lignes.map((r) => Number(r.reps) || 0)), lignes.length);
 }
 
+// Exercice sans charge (poids du corps) : l'objectif de la semaine en reps ou en secondes
+// (regles.js). Rien s'il n'a jamais été fait avant lundi, ou s'il se fait avec une charge.
+function objectifSemaineDansSeance(p, exerciceId) {
+  const lignes = p.muscu.filter((r) => r.exercice_id === exerciceId);
+  const [der, avant] = (state.dernieresPerfs[exerciceId]?.seances || []).filter((x) => x.date < lundiStr());
+  if (!der || der.sets.some((x) => x.poids > 0)) return null;
+  return objectifSemaine({
+    base: Math.max(0, ...lignes.map((r) => Number(r.reps) || 0)), nbSeries: lignes.length,
+    enSecondes: estEnSecondes(nomExoApp(exerciceId)), der, avant,
+  });
+}
+
+// Durée faite la dernière fois (avant lundi) pour le cardio d'un jour du programme.
+const cardioFaitAvant = {}; // jour → minutes, ou null
+async function chargerCardioFaitAvant(jour) {
+  if (jour in cardioFaitAvant) return cardioFaitAvant[jour];
+  cardioFaitAvant[jour] = null;
+  const { data } = await sb.from("seances").select("duree_min, date").eq("user_id", state.user.id)
+    .eq("type", "cardio").eq("programme_jour", jour).lt("date", lundiStr()).order("date", { ascending: false }).limit(1);
+  return (cardioFaitAvant[jour] = data?.[0] ? Number(data[0].duree_min) : null);
+}
+const dureeCardioDuJour = (p) => dureeCardioSemaine({ prevue: Number(p.cardio.duree), faite: cardioFaitAvant[p.jour] ?? undefined });
+
 function appliquerDernieresPerfs() {
   $$("#muscu-series-list .exo-block").forEach((el) => {
     const slot = el.querySelector(".exo-last");
@@ -2113,6 +2136,11 @@ function renderProgrammeJour() {
     // Jamais fait : rien (un exercice au poids du corps n'a pas de charge à tester).
     if (!state.dernieresPerfs[id]) return "";
     const c = chargeSemaineDansSeance(p, id);
+    const o = !c && objectifSemaineDansSeance(p, id);
+    if (o) {
+      const [fleche, mot] = SENS[o.sens];
+      return `${fmtObjectif(nomExoApp(id), o.n)}${estEnSecondes(nomExoApp(id)) ? "" : " reps"} <span class="pe-sens is-${o.sens}" aria-hidden="true">${fleche}</span><span class="sr-only">${mot}</span>`;
+    }
     if (!c) return "";
     const [fleche, mot] = SENS[c.sens];
     return `${fmtKg(c.kg)} kg <span class="pe-sens is-${c.sens}" aria-hidden="true">${fleche}</span><span class="sr-only">${mot}</span>`;
@@ -2129,7 +2157,8 @@ function renderProgrammeJour() {
   $("#programme-exos").hidden = !muscu.length;
   $("#programme-charges-note").hidden = !$("#programme-exos .pe-charge");
 
-  const cardio = libelleCardio(p?.cardio);
+  if (p?.cardio?.type === "cardio" && !(p.jour in cardioFaitAvant)) chargerCardioFaitAvant(p.jour).then(renderProgrammeJour, () => {});
+  const cardio = p?.cardio?.type === "cardio" ? libelleCardio({ ...p.cardio, duree: dureeCardioDuJour(p) }) : libelleCardio(p?.cardio);
   const type = p?.cardio?.type;
   const icone = type === "cardio" ? "🚶" : "🧘";
   $("#programme-cardio").innerHTML = cardio ? `
@@ -2197,8 +2226,10 @@ async function seriesDepuisProgramme(p) {
     const sets = state.dernieresPerfs[r.exercice_id]?.sets || [];
     const semaine = chargeSemaineDansSeance(p, r.exercice_id);
     const poidsKg = semaine?.kg ?? (sets[k] ?? sets[sets.length - 1])?.poids ?? remembered[r.exercice_id]?.poidsKg ?? 0;
-    // `cible` : les reps visées par le programme, qui décident du conseil « Passe à … kg ».
-    return { exerciceId: r.exercice_id, reps: Number(r.reps), poidsKg, pauseSec: Number(r.pause_sec), cible: Number(r.reps) };
+    // Sans charge, c'est l'objectif en reps (ou secondes) qui progresse chaque semaine.
+    const reps = (!semaine && objectifSemaineDansSeance(p, r.exercice_id)?.n) || Number(r.reps);
+    // `cible` : les reps visées, qui décident du conseil « Passe à … kg ».
+    return { exerciceId: r.exercice_id, reps, poidsKg, pauseSec: Number(r.pause_sec), cible: reps };
   });
 }
 
@@ -2218,7 +2249,8 @@ function chargerProgrammeCardio(c, { silencieux = false, jour = null } = {}) {
     if (![...sel.options].some((o) => o.value === c.exercice_id)) return;
     sel.value = cardioPrevValue = c.exercice_id;
     state.cardioProgramme = jour;
-    $("#cardio-duree").value = c.duree;
+    const p = jour != null && programmeDuJour(jour);
+    $("#cardio-duree").value = p?.cardio === c ? dureeCardioDuJour(p) : c.duree;
     updateCardioCalc();
     setSeanceType("cardio");
     if (!silencieux) showToast(`${libelleCardio(c)} chargé`);
