@@ -92,10 +92,42 @@ let trouves = [];
 const boutonsProduits = (liste, attribut) => liste.map((p, i) =>
   `<button type="button" class="fav-ajout" ${attribut}="${i}"><b>${esc(p.nom)}</b><span>${Math.round(p.kcal100)} kcal · ${fmtKg(p.prot100, 0)} g /100 g</span></button>`).join("");
 
+// Un produit déjà ajouté repart d'un toucher avec la même quantité ; « Changer » rouvre la fiche.
+const kcalRecent = (p) => (p.kcal100 * p.portion) / 100;
 function renderRecents() {
   const recents = getLS(LS_RECENTS, []);
-  $("#al-recents").innerHTML = recents.length ? `<p class="card-head-sub">Déjà ajoutés</p>${boutonsProduits(recents, "data-recent")}` : "";
+  $("#al-recents").innerHTML = recents.length ? `<p class="card-head-sub">Déjà ajoutés : un toucher remet la même quantité</p>${recents.map((p, i) => `
+    <div class="recent-ligne">
+      <button type="button" class="fav-ajout" data-remettre="${i}"><b>${esc(p.nom)}</b><span>${Math.round(p.portion)} g · ${Math.round(kcalRecent(p))} kcal</span></button>
+      <button type="button" class="btn btn-ghost recent-changer" data-recent="${i}" aria-label="Changer la quantité : ${esc(p.nom)}">Changer</button>
+    </div>`).join("")}` : "";
 }
+$("#al-recents").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-remettre]");
+  const p = b && getLS(LS_RECENTS, [])[b.dataset.remettre];
+  if (!p) return;
+  await avecVerrou(b, async () => {
+    if (await ajouterAuJour(kcalRecent(p), (p.prot100 * p.portion) / 100, p.nom)) retenirProduit(p);
+  });
+});
+
+// « Refaire comme hier » : les calories et protéines d'hier recopiées sur le jour choisi.
+$("#refaire-hier").addEventListener("click", async (e) => {
+  const date = dateSaisie("#nutrition-date");
+  const veille = new Date(dateDe(date)); veille.setDate(veille.getDate() - 1);
+  const hier = nutritionDu(toDateStr(veille));
+  if (!(Number(hier?.calories) > 0)) return showToast("Rien de noté la veille");
+  if (Number(nutritionDu(date)?.calories) > 0 && !confirm(`Remplacer les calories déjà notées ${libelleJour(date)} par celles de la veille ?`)) return;
+  await avecVerrou(e.currentTarget, async () => {
+    const payload = { user_id: state.user.id, date, source: "manuel", updated_at: new Date().toISOString(), calories: Math.round(Number(hier.calories)) };
+    if (hier.proteines_g != null) payload.proteines_g = Number(hier.proteines_g);
+    const { error } = await sb.from("nutrition_jour").upsert(payload, { onConflict: "user_id,date" });
+    if (error) return showToast("Erreur : " + error.message);
+    showToast(`Comme la veille : ${payload.calories} kcal ${libelleJour(date)}`);
+    await refreshAll();
+    remplirSaisieNutrition();
+  });
+});
 
 function retenirProduit(p) {
   setLS(LS_RECENTS, [p, ...getLS(LS_RECENTS, []).filter((x) => x.nom !== p.nom)].slice(0, 6));

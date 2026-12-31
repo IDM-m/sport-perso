@@ -1430,6 +1430,40 @@ $("#cardio-duree").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("#cardio-save").click(); }
 });
 
+// ---- Tapis : minutes et vitesse, calories selon la vitesse (regles.js). Hors programme.
+async function exerciceTapis() {
+  const connu = state.exercices.find((x) => x.nom === "Tapis" && x.type === "cardio");
+  if (connu) return connu.id;
+  const { data, error } = await sb.from("exercices").insert({ user_id: state.user.id, nom: "Tapis", type: "cardio", groupe_musculaire: "cardio", met: 3.5 }).select().single();
+  if (error) throw error;
+  state.exercices.push(data);
+  state.exercices.sort((a, b) => a.nom.localeCompare(b.nom));
+  renderAllExerciceSelects();
+  return data.id;
+}
+const tapisSaisi = () => {
+  const min = Number($("#tapis-min").value), kmh = parseDecimal($("#tapis-kmh").value);
+  if (!(min >= 1 && min <= 180) || !(kmh > 0 && kmh <= 12)) return null;
+  return { min, kmh, kcal: caloriesMET(metTapis(kmh), dernierPoids() || 80, min) };
+};
+$("#tapis").addEventListener("input", () => { $("#tapis-calc").textContent = `${Math.round(tapisSaisi()?.kcal || 0)} kcal`; });
+$("#tapis-save").addEventListener("click", async (e) => {
+  const t = tapisSaisi();
+  if (!t) { showToast("Indique les minutes et une vitesse jusqu'à 12 km/h"); return; }
+  await avecVerrou(e.currentTarget, async () => {
+    let exerciceId;
+    try { exerciceId = await exerciceTapis(); } catch (err) { showToast("Erreur : " + err.message); return; }
+    await enregistrerSeance({
+      type: "cardio", duree_min: t.min, calories_brulees: t.kcal, series: [],
+      records: [{ type_record: "calories_seance", valeur: t.kcal, exercice_id: exerciceId }], programme_jour: null,
+    }, `Tapis ajouté : ${Math.round(t.kcal)} kcal ✓`);
+    $("#tapis-min").value = "";
+    $("#tapis-calc").textContent = "0 kcal";
+    $("#tapis").open = false;
+    await refreshAll();
+  });
+});
+
 $("#cardio-save").addEventListener("click", async (e) => {
   const exerciceId = $("#cardio-exercice").value;
   const duree = Number($("#cardio-duree").value);

@@ -408,3 +408,13 @@ body.panneau-ouvert .rest-timer { display: none; }
   font-variant-numeric: tabular-nums;
 }
 .circuit-repos .circuit-temps { color: var(--green); }
+
+/* Tapis (onglet Séance) et produits récents (Nutrition) */
+.tapis { margin-top: 14px; border-top: 1px solid var(--border-soft); padding-top: 12px; }
+.tapis summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--green); font-weight: 600; font-size: 14px; }
+.tapis-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+.tapis .btn { margin-top: 10px; }
+#refaire-hier { margin-bottom: 12px; }
+.recent-ligne { display: flex; gap: 8px; align-items: stretch; }
+.recent-ligne .fav-ajout { flex: 1; min-width: 0; }
+.recent-changer { flex-shrink: 0; min-height: 44px; padding: 0 12px; font-size: 13px; }

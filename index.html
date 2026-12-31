@@ -362,6 +362,15 @@
             <b id="cardio-calc" aria-live="polite">0 kcal</b>
           </div>
           <button id="cardio-save" class="btn btn-primary btn-block">Enregistrer la séance</button>
+          <details class="tapis" id="tapis">
+            <summary>+ Marche ou course sur tapis</summary>
+            <div class="tapis-champs">
+              <label class="field"><span>Minutes</span><input type="number" id="tapis-min" min="1" max="180" step="1" inputmode="numeric" placeholder="ex : 30"></label>
+              <label class="field"><span>Vitesse (km/h)</span><input type="number" id="tapis-kmh" min="0.5" max="12" step="0.5" inputmode="decimal" value="5"></label>
+            </div>
+            <div class="calc-preview"><span>Calories estimées</span><b id="tapis-calc" aria-live="polite">0 kcal</b></div>
+            <button type="button" id="tapis-save" class="btn btn-ghost btn-block">Ajouter le tapis à la journée</button>
+          </details>
         </div>
 
         <!-- PROGRAMME : choisir une séance (Push A, Pull B…), tous ses exercices arrivent dans la muscu -->
@@ -470,6 +479,7 @@
           <h3 class="card-label">Repas favoris</h3>
           <span class="card-head-sub">Un tap l'ajoute au jour choisi</span>
         </div>
+        <button type="button" id="refaire-hier" class="btn btn-ghost btn-block">Refaire comme hier</button>
         <ul id="fav-liste" class="fav-liste"></ul>
         <form id="fav-form" class="fav-form">
           <input type="text" id="fav-nom" placeholder="Nom du repas" aria-label="Nom du repas" maxlength="80" required>
