@@ -2,7 +2,7 @@
 // Fichiers de l'app : la copie du téléphone d'abord, mise à jour en arrière-plan (une mise en
 // ligne se voit à l'ouverture suivante). Bibliothèques versionnées : copie du téléphone seule.
 // Lectures Supabase : réseau d'abord, mais la dernière réponse sert si le réseau traîne (4 s).
-const CACHE = "sport-v7";
+const CACHE = "sport-v8";
 const DONNEES = "sport-data"; // effacé à la déconnexion
 const API = "robrtprxqqmlzogymrps.supabase.co";
 const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "regles.js", "app.js", "extras.css", "outbox.js", "salle.js", "circuit.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "rappels.js", "manifest.json", "icons/icon-192.png"];
@@ -22,6 +22,7 @@ self.addEventListener("activate", (e) => {
 
 const IMMUABLES = ["cdn.jsdelivr.net", "fonts.gstatic.com"]; // l'adresse change à chaque version
 const ATTENTE_DONNEES = 4000;
+let derniereEcriture = 0; // juste après une sauvegarde, on attend le réseau (sinon l'ancienne copie reviendrait)
 
 function mettreEnCache(nomCache, cle, rep) {
   if (rep.ok || rep.type === "opaque") { const copie = rep.clone(); caches.open(nomCache).then((c) => c.put(cle, copie)); }
@@ -31,12 +32,16 @@ function mettreEnCache(nomCache, cle, rep) {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET") return;
+  if (req.method !== "GET") {
+    if (url.host === API) derniereEcriture = Date.now();
+    return;
+  }
 
   if (url.host === API && url.pathname.startsWith("/rest/v1/")) {
     const reseau = fetch(req).then((rep) => mettreEnCache(DONNEES, req.url, rep));
     const copie = () => caches.match(req.url, { cacheName: DONNEES, ignoreVary: true });
-    const lent = new Promise((ok) => setTimeout(ok, ATTENTE_DONNEES)).then(copie);
+    const apresEcriture = Date.now() - derniereEcriture < 60000;
+    const lent = apresEcriture ? new Promise(() => {}) : new Promise((ok) => setTimeout(ok, ATTENTE_DONNEES)).then(copie);
     e.waitUntil(reseau.catch(() => {}));
     e.respondWith(
       Promise.race([reseau, lent.then((r) => r || reseau)])

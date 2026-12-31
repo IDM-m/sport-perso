@@ -54,6 +54,8 @@ function avancer(st, maintenant = Date.now()) {
 }
 
 const lireCircuit = () => getLS(LS_CIRCUIT, null);
+// Un circuit laissé de côté plus de 10 min (ou un autre jour) ne reprend pas à ses anciennes heures.
+const circuitRecent = (st) => Date.now() - Math.max(st.fin || 0, st.debut || 0, st.pauseA || 0) < 10 * 60 * 1000;
 function ecrireCircuit(st) {
   if (st) setLS(LS_CIRCUIT, st);
   else try { localStorage.removeItem(LS_CIRCUIT); } catch {}
@@ -64,7 +66,7 @@ async function ouvrirCircuit() {
   setSeanceType("muscu");
   stopRest();
   let st = lireCircuit();
-  if (!st || !state.muscuSeries[st.i] || state.muscuSeries[st.i].done) {
+  if (!st || !circuitRecent(st) || !state.muscuSeries[st.i] || state.muscuSeries[st.i].done) {
     const i = prochaineSerie(-1);
     st = i >= 0 ? etatEffort(i, Date.now()) : null;
   }
