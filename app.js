@@ -257,10 +257,11 @@ async function onAuthed(user) {
   $("#auth-screen").hidden = true;
   $("#app").hidden = false;
   $("#demo-banner").hidden = !estCompteDemo(user);
-  await loadExercices();
-  await Promise.all([loadProfil(), loadProgramme()]);
+  // Tout se demande en même temps ; seuls le programme et les reprises attendent les exercices.
+  const exercices = loadExercices();
+  await Promise.all([exercices, loadProfil(), loadProgramme(exercices), chargerDonnees(exercices)]);
   renderTemplateSelect();
-  await refreshAll();
+  await refreshAll(true);
   await preparerSeanceDuJour();
   goToTab(ONGLET_DEMANDE && $(`#view-${ONGLET_DEMANDE}`) ? ONGLET_DEMANDE : "dashboard");
 }
@@ -274,13 +275,14 @@ async function init() {
   // La session locale peut survivre à son compte (démo effacée après 24 h) : on la fait
   // valider par le serveur avant d'ouvrir l'app. Seul un refus explicite (4xx) déconnecte :
   // hors ligne, on garde la session telle quelle.
-  const { data: u, error } = await sb.auth.getUser();
-  if (error?.status >= 400 && error.status < 500) {
+  // Cette vérification se fait pendant que l'app s'ouvre, sans la retarder.
+  sb.auth.getUser().then(async ({ error }) => {
+    if (!(error?.status >= 400 && error.status < 500)) return;
     await sb.auth.signOut({ scope: "local" });
     try { await caches.delete("sport-data"); } catch {} // données de santé gardées hors ligne
-    return;
-  }
-  await onAuthed(u?.user || data.session.user);
+    location.reload();
+  });
+  await onAuthed(data.session.user);
 }
 // Après tous les scripts : les modules complémentaires écoutent les événements dès le départ.
 document.addEventListener("DOMContentLoaded", init);
@@ -2053,8 +2055,8 @@ $("#muscu-save").addEventListener("click", async (e) => {
 // Un compte sans programme ne voit simplement ni la carte « Aujourd'hui » ni le groupe
 // « Programme » des modèles.
 
-async function loadProgramme() {
-  const { data, error } = await sb.from("programme_jours").select("*").eq("user_id", state.user.id).order("jour");
+async function loadProgramme(exercicesCharges = null) {
+  const [{ data, error }] = await Promise.all([sb.from("programme_jours").select("*").eq("user_id", state.user.id).order("jour"), exercicesCharges]);
   if (error) { console.error(error); state.programme = []; return; }
   const existe = (id) => state.exercices.some((x) => x.id === id);
   state.programme = (data || []).map((p) => ({ ...p, muscu: (p.muscu || []).filter((r) => existe(r.exercice_id)) }));
@@ -2438,14 +2440,15 @@ function seriesDepuisLignes(rows) {
     .map((r) => ({ exerciceId: r.exercice_id, reps: Number(r.repetitions || 0), poidsKg: Number(r.poids_kg || 0), pauseSec: Number(r.pause_sec ?? 60) }));
 }
 
-async function loadReprises() {
-  const { data } = await sb.from("seances")
+async function loadReprises(exercicesCharges = null) {
+  const requete = sb.from("seances")
     .select("id, date, series(exercice_id, numero_serie, repetitions, poids_kg, pause_sec)")
     .eq("user_id", state.user.id)
     .eq("type", "muscu")
     .order("date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(12);
+  const [{ data }] = await Promise.all([requete, exercicesCharges]);
   const ressemble = (a, b) => { const inter = a.filter((x) => b.includes(x)).length; return inter / (a.length + b.length - inter) >= 0.6; };
   state.reprises = [];
   for (const s of data || []) {
@@ -3012,9 +3015,14 @@ function formatDate(dStr) {
 
 // ---------------- REFRESH GLOBAL ----------------
 
-async function refreshAll() {
-  await loadPoids();
-  await Promise.all([loadSeancesSemaine(), loadSeancesJour(), loadHistoJours(), loadReprises()]);
+// Les lectures de base, toutes en même temps.
+function chargerDonnees(exercicesCharges = null) {
+  return Promise.all([loadPoids(), loadSeancesSemaine(), loadSeancesJour(), loadHistoJours(), loadReprises(exercicesCharges)]);
+}
+
+async function refreshAll(dejaCharge = false) {
+  const records = renderPRList(); // en parallèle du reste
+  if (!dejaCharge) await chargerDonnees();
   fusionnerEnAttente();
   await majCorrection();
   bornerChampsDate();
@@ -3027,7 +3035,7 @@ async function refreshAll() {
   renderGauge();
   renderHydratation();
   renderBilan7();
-  await renderPRList();
+  await records;
   renderSeancesJour();
   renderReprises();
   renderProgrammeJour();

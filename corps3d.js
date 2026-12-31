@@ -63,20 +63,6 @@ function profil3d() {
 }
 
 // La saisie en cours d'abord (mise à jour en direct), sinon la dernière mesure jusqu'à la date choisie.
-function mesuresAffichees() {
-  const date = $("#mens-date").value || toDateStr();
-  const valeurs = {}, debut = {};
-  for (const [k, , min, max] of MESURES) {
-    const saisie = parseDecimal($(`#mens-${k}`).value);
-    const passees = mensurations.filter((m) => m[k] != null);
-    const avant = passees.filter((m) => m.date <= date).pop();
-    const v = saisie >= min && saisie <= max ? saisie : avant ? Number(avant[k]) : null;
-    valeurs[k] = v;
-    debut[k] = passees.length ? Number(passees[0][k]) : v;
-  }
-  return { valeurs, debut };
-}
-
 // ---------------- LA FORME ----------------
 const appliquer = (pos, morph, poids, echelle) => {
   if (!poids) return;

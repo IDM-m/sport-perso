@@ -156,4 +156,34 @@ $("#photo-grille").addEventListener("click", async (e) => {
   renderPhotos();
 });
 
-document.addEventListener("sport:onglet", (e) => { if (e.detail === "corps") chargerCorps(); });
+// Mesures du jour choisi : la saisie en cours, sinon la dernière mesure connue (3D et composition).
+function mesuresAffichees() {
+  const date = $("#mens-date").value || toDateStr();
+  const valeurs = {}, debut = {};
+  for (const [k, , min, max] of MESURES) {
+    const saisie = parseDecimal($(`#mens-${k}`).value);
+    const passees = mensurations.filter((m) => m[k] != null);
+    const avant = passees.filter((m) => m.date <= date).pop();
+    const v = saisie >= min && saisie <= max ? saisie : avant ? Number(avant[k]) : null;
+    valeurs[k] = v;
+    debut[k] = passees.length ? Number(passees[0][k]) : v;
+  }
+  return { valeurs, debut };
+}
+
+// Le corps 3D (gros fichier) ne se charge qu'à la première ouverture de l'onglet Corps.
+let corps3dCharge = null;
+function chargerCorps3d() {
+  corps3dCharge ||= new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    Object.assign(s, { src: "corps3d.js", onload: ok, onerror: () => { s.remove(); corps3dCharge = null; ko(); } });
+    document.body.appendChild(s);
+  });
+  return corps3dCharge;
+}
+
+document.addEventListener("sport:onglet", (e) => {
+  if (e.detail !== "corps") return;
+  chargerCorps();
+  chargerCorps3d().then(() => renderCorps3d(), () => { $("#corps3d-note").textContent = "La vue 3D n'est pas disponible sans connexion."; });
+});

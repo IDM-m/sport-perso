@@ -1,7 +1,8 @@
-// Service worker : rend l'app installable et lui permet de s'ouvrir sans réseau.
-// Réseau d'abord (une mise en ligne est visible tout de suite), cache en secours.
-// Les lectures Supabase passent par le réseau d'abord ; leur dernière réponse sert hors ligne.
-const CACHE = "sport-v6";
+// Service worker : rend l'app installable et la fait s'ouvrir tout de suite, même sans réseau.
+// Fichiers de l'app : la copie du téléphone d'abord, mise à jour en arrière-plan (une mise en
+// ligne se voit à l'ouverture suivante). Bibliothèques versionnées : copie du téléphone seule.
+// Lectures Supabase : réseau d'abord, mais la dernière réponse sert si le réseau traîne (4 s).
+const CACHE = "sport-v7";
 const DONNEES = "sport-data"; // effacé à la déconnexion
 const API = "robrtprxqqmlzogymrps.supabase.co";
 const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "regles.js", "app.js", "extras.css", "outbox.js", "salle.js", "circuit.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "rappels.js", "manifest.json", "icons/icon-192.png"];
@@ -19,32 +20,41 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+const IMMUABLES = ["cdn.jsdelivr.net", "fonts.gstatic.com"]; // l'adresse change à chaque version
+const ATTENTE_DONNEES = 4000;
+
+function mettreEnCache(nomCache, cle, rep) {
+  if (rep.ok || rep.type === "opaque") { const copie = rep.clone(); caches.open(nomCache).then((c) => c.put(cle, copie)); }
+  return rep;
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method === "GET" && url.host === API && url.pathname.startsWith("/rest/v1/")) {
+  if (req.method !== "GET") return;
+
+  if (url.host === API && url.pathname.startsWith("/rest/v1/")) {
+    const reseau = fetch(req).then((rep) => mettreEnCache(DONNEES, req.url, rep));
+    const copie = () => caches.match(req.url, { cacheName: DONNEES, ignoreVary: true });
+    const lent = new Promise((ok) => setTimeout(ok, ATTENTE_DONNEES)).then(copie);
+    e.waitUntil(reseau.catch(() => {}));
     e.respondWith(
-      fetch(req)
-        .then((rep) => {
-          if (rep.ok) { const copie = rep.clone(); caches.open(DONNEES).then((c) => c.put(req.url, copie)); }
-          return rep;
-        })
-        .catch(async () => (await caches.match(req.url, { cacheName: DONNEES, ignoreVary: true })) || Response.error()),
+      Promise.race([reseau, lent.then((r) => r || reseau)])
+        .catch(async () => (await copie()) || Response.error()),
     );
     return;
   }
-  if (req.method !== "GET" || !HOTES_EN_CACHE.includes(new URL(req.url).host)) return;
-  e.respondWith(
-    fetch(req)
-      .then((rep) => {
-        if (rep.ok || rep.type === "opaque") {
-          const copie = rep.clone();
-          caches.open(CACHE).then((c) => c.put(req, copie));
-        }
-        return rep;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: req.mode === "navigate" })),
-  );
+
+  if (!HOTES_EN_CACHE.includes(url.host)) return;
+  // Une page de l'app (avec ?demo, ?tab=…) est toujours la même coquille index.html.
+  const cle = req.mode === "navigate" ? new URL("./", self.registration.scope).href : req;
+  e.respondWith((async () => {
+    const enCache = await caches.match(cle, { cacheName: CACHE });
+    if (enCache && IMMUABLES.includes(url.host)) return enCache;
+    const reseau = fetch(req).then((rep) => mettreEnCache(CACHE, cle, rep));
+    if (enCache) { e.waitUntil(reseau.catch(() => {})); return enCache; }
+    return reseau.catch(async () => (await caches.match(cle)) || Response.error());
+  })());
 });
 
 // Rappels push (fonction Edge « rappels ») : la notification, puis l'onglet voulu au toucher.
