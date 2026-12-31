@@ -119,7 +119,7 @@ function peindreSalle() {
         ${suggeree ? `<button type="button" class="salle-monter" data-a="monter" data-kg="${suggeree}">Objectif atteint la dernière fois : passer à ${fmtKg(suggeree)} kg</button>` : ""}
         ${chauffe ? `<p class="salle-chauffe">${chauffe}</p>` : ""}
         ${champ("poidsKg", "Charge (kg)", r.poidsKg, paliersKg(Number(r.poidsKg) || 2.5, r.exerciceId), "decimal")}
-        ${champ("reps", "Répétitions", r.reps, 1, "numeric")}
+        ${champ("reps", estEnSecondes(nomExo(r.exerciceId)) ? "Secondes" : "Répétitions", r.reps, estEnSecondes(nomExo(r.exerciceId)) ? 5 : 1, "numeric")}
         ${champ("pauseSec", "Repos (s)", r.pauseSec, 15, "numeric")}
         ${suivant ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(suivant.exerciceId))}</p>` : ""}
         <select class="add-exo-select salle-changer" aria-label="Changer d'exercice"><option value="">Machine prise ? Changer d'exercice…</option>${optgroupsParGroupeMusculaire(state.exercices.filter((x) => x.type === "muscu" && x.id !== r.exerciceId))}</select>

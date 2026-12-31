@@ -1548,11 +1548,12 @@ function renderSerieRows() {
   $("#muscu-series-list").innerHTML = blocks.length ? blocks.map((block, k) => {
     const ex = state.exercices.find((x) => x.id === block.exerciceId);
     const nom = esc(ex ? ex.nom : "Exercice supprimé");
+    const enSec = estEnSecondes(ex?.nom);
     const rowsHtml = block.indices.map((i, j) => {
       const row = state.muscuSeries[i];
       return `
         <div class="serie-row${row.done ? " is-done" : ""}" data-i="${i}">
-          <label class="serie-field"><span>Série ${j + 1} · Reps</span><input type="number" class="serie-reps" aria-label="Répétitions, série ${j + 1}" value="${row.reps}" inputmode="numeric" enterkeyhint="next"></label>
+          <label class="serie-field"><span>Série ${j + 1} · ${enSec ? "Secondes" : "Reps"}</span><input type="number" class="serie-reps" aria-label="${enSec ? "Secondes" : "Répétitions"}, série ${j + 1}" value="${row.reps}" inputmode="numeric" enterkeyhint="next"></label>
           <label class="serie-field"><span>Charge (kg)</span><input type="number" class="serie-poids" aria-label="Charge en kilogrammes, série ${j + 1}" value="${row.poidsKg}" inputmode="decimal" enterkeyhint="next"></label>
           <label class="serie-field"><span>Repos (s)</span><input type="number" class="serie-pause" aria-label="Repos en secondes, série ${j + 1}" value="${row.pauseSec}" inputmode="numeric" enterkeyhint="done"></label>
           <button type="button" class="serie-done" aria-pressed="${row.done ? "true" : "false"}" aria-label="Série ${j + 1} faite : lancer le repos">✓</button>
@@ -1616,13 +1617,15 @@ function ilYA(dateStr) {
   return `il y a ${jours} j`;
 }
 
+const nomExoApp = (id) => state.exercices.find((x) => x.id === id)?.nom || "";
+
 function dernierePerfHtml(exerciceId) {
   const perf = state.dernieresPerfs[exerciceId];
   if (!perf || !perf.sets.length) return "";
   const poids = perf.sets.map((s) => s.poids);
   const memeCharge = poids.every((p) => p === poids[0]);
   const detail = !poids[0]
-    ? `${perf.sets.map((s) => s.reps).join(", ")} reps`          // poids de corps
+    ? `${perf.sets.map((s) => s.reps).join(", ")} ${estEnSecondes(nomExoApp(exerciceId)) ? "s" : "reps"}` // poids de corps
     : memeCharge
       ? `<b>${poids[0]} kg</b> · ${perf.sets.map((s) => s.reps).join(", ")}`
       : perf.sets.map((s) => `${s.poids}×${s.reps}`).join(" · ");
@@ -2017,10 +2020,10 @@ function resumeProgrammeMuscu(muscu) {
   for (let i = 0; i < entrees.length; i++) {
     const e = entrees[i], suivant = entrees[i + 1];
     if (e.superset && suivant) {
-      lignes.push({ nom: `${nom(e.id)} + ${nom(suivant.id)}`, detail: `${e.series} × ${e.reps} + ${suivant.reps}`, superset: true, ids: [e.id, suivant.id] });
+      lignes.push({ nom: `${nom(e.id)} + ${nom(suivant.id)}`, detail: `${e.series} × ${fmtObjectif(nom(e.id), e.reps)} + ${fmtObjectif(nom(suivant.id), suivant.reps)}`, superset: true, ids: [e.id, suivant.id] });
       i++;
     } else {
-      lignes.push({ nom: nom(e.id), detail: `${e.series} × ${e.reps}`, ids: [e.id] });
+      lignes.push({ nom: nom(e.id), detail: `${e.series} × ${fmtObjectif(nom(e.id), e.reps)}`, ids: [e.id] });
     }
   }
   return lignes;
@@ -2823,7 +2826,7 @@ async function ouvrirHistoDetail(head) {
   const parExercice = new Map();
   (data || []).forEach((s) => {
     const nom = s.exercices?.nom || "Exercice";
-    const set = s.poids_kg ? `${Number(s.poids_kg)}×${s.repetitions}` : `${s.repetitions}`;
+    const set = s.poids_kg ? `${Number(s.poids_kg)}×${s.repetitions}` : fmtObjectif(nom, s.repetitions);
     if (!parExercice.has(nom)) parExercice.set(nom, []);
     parExercice.get(nom).push(set);
   });

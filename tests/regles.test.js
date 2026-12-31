@@ -1,0 +1,63 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine } = require("../regles.js");
+
+const sets = (...reps) => ({ sets: reps.map((reps) => ({ reps })) });
+
+test("exercices en secondes repérés par le nom", () => {
+  assert.equal(estEnSecondes("Planche latérale"), true);
+  assert.equal(estEnSecondes("Chaise contre le mur"), true);
+  assert.equal(estEnSecondes("Squat au poids du corps"), false);
+  assert.equal(estEnSecondes("Pompes"), false);
+});
+
+test("objectif affiché en s pour un exercice en secondes", () => {
+  assert.equal(fmtObjectif("Planche", 40), "40 s");
+  assert.equal(fmtObjectif("Pompes", 10), "10");
+});
+
+test("MET du tapis selon la vitesse", () => {
+  assert.equal(metTapis(5), 3.5);
+  assert.ok(Math.abs(metTapis(7) - 6.3) < 0.01);
+  assert.equal(metTapis(15), 11.5);
+  assert.equal(metTapis(0), 1);
+});
+
+test("tout réussi : reps faites + 2", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 4, enSecondes: false, der: sets(10, 11, 10, 12) }), { n: 12, sens: "up" });
+});
+
+test("la progression continue d'une semaine à l'autre", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 4, enSecondes: false, der: sets(12, 12, 12, 12) }), { n: 14, sens: "up" });
+});
+
+test("tout réussi en secondes : +5 s", () => {
+  assert.deepEqual(objectifSemaine({ base: 30, nbSeries: 3, enSecondes: true, der: sets(30, 30, 30) }), { n: 35, sens: "up" });
+});
+
+test("plafond à +50 % de l'objectif du programme", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 2, enSecondes: false, der: sets(14, 14) }), { n: 15, sens: "up" });
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 2, enSecondes: false, der: sets(15, 16) }), { n: 15, sens: "same" });
+});
+
+test("raté une fois : on garde l'objectif du programme", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 3, enSecondes: false, der: sets(10, 8, 9) }), { n: 10, sens: "same" });
+});
+
+test("raté deux fois de suite : objectif - 2", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 3, enSecondes: false, der: sets(10, 8, 9), avant: sets(10, 10, 8) }), { n: 8, sens: "down" });
+});
+
+test("progression garde sans historique complet", () => {
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 4, enSecondes: false, der: sets(10, 10) }), { n: 10, sens: "same" });
+  assert.deepEqual(objectifSemaine({ base: 10, nbSeries: 4, enSecondes: false }), { n: 10, sens: "same" });
+  assert.equal(objectifSemaine({ base: 0, nbSeries: 4, enSecondes: false }), null);
+});
+
+test("cardio : +1 min si la durée a été faite, plafond +50 %", () => {
+  assert.equal(dureeCardioSemaine({ prevue: 8, faite: 8 }), 9);
+  assert.equal(dureeCardioSemaine({ prevue: 8, faite: 10 }), 11);
+  assert.equal(dureeCardioSemaine({ prevue: 10, faite: 5 }), 10);
+  assert.equal(dureeCardioSemaine({ prevue: 10 }), 10);
+  assert.equal(dureeCardioSemaine({ prevue: 10, faite: 15 }), 15);
+});
