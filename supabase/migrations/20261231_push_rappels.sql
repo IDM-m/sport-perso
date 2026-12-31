@@ -35,6 +35,7 @@ create table public.rappels_envoyes (
   primary key (user_id, type, jour)
 );
 alter table public.rappels_envoyes enable row level security;
+revoke all on table public.rappels_envoyes from anon, authenticated;
 
 -- Configuration privée (clés VAPID créées par la fonction, secret d'appel créé ici).
 -- RLS sans politique : seul le rôle service la lit.
@@ -45,6 +46,7 @@ create table public.push_config (
   cron_secret text not null default encode(extensions.gen_random_bytes(32), 'hex')
 );
 alter table public.push_config enable row level security;
+revoke all on table public.push_config from anon, authenticated; -- clés privées : rôle service seulement
 insert into public.push_config default values;
 
 -- Clé publique VAPID, la seule chose que le téléphone doit connaître.
