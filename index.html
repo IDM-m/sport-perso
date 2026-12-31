@@ -647,6 +647,17 @@
     <!-- ---------- PROFIL ---------- -->
     <section id="view-profil" class="view" role="tabpanel" aria-labelledby="tab-profil" tabindex="0">
       <h2 class="sr-only">Profil</h2>
+      <div class="card" id="rappels-carte" hidden>
+        <h3 class="card-label">Rappels sur ce téléphone</h3>
+        <p class="card-head-sub" id="rappels-etat">Une notification pour ta séance (17 h 30, si elle n'est pas faite), ta pesée (8 h, après 3 jours sans) et ton bilan du dimanche (19 h).</p>
+        <button type="button" id="rappels-activer" class="btn btn-primary btn-block">Activer les rappels</button>
+        <fieldset class="rappels-choix" id="rappels-choix" hidden>
+          <legend class="sr-only">Rappels à recevoir</legend>
+          <label><input type="checkbox" data-rappel="seance" checked> Séance du jour</label>
+          <label><input type="checkbox" data-rappel="pesee" checked> Pesée</label>
+          <label><input type="checkbox" data-rappel="bilan" checked> Bilan du dimanche</label>
+        </fieldset>
+      </div>
       <div class="card">
         <h3 class="card-label">Ton profil</h3>
         <p class="card-head-sub">Sert à calculer ton métabolisme de base (BMR) pour le déficit calorique.</p>
@@ -846,5 +857,6 @@
 <script src="corps3d.js"></script>
 <script src="coach.js"></script>
 <script src="semaine.js"></script>
+<script src="rappels.js"></script>
 </body>
 </html>

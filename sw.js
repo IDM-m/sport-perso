@@ -4,7 +4,7 @@
 const CACHE = "sport-v6";
 const DONNEES = "sport-data"; // effacé à la déconnexion
 const API = "robrtprxqqmlzogymrps.supabase.co";
-const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "regles.js", "app.js", "extras.css", "outbox.js", "salle.js", "circuit.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "manifest.json", "icons/icon-192.png"];
+const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "regles.js", "app.js", "extras.css", "outbox.js", "salle.js", "circuit.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "rappels.js", "manifest.json", "icons/icon-192.png"];
 const HOTES_EN_CACHE = [self.location.host, "cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (e) => {
@@ -45,4 +45,22 @@ self.addEventListener("fetch", (e) => {
       })
       .catch(() => caches.match(req, { ignoreSearch: req.mode === "navigate" })),
   );
+});
+
+// Rappels push (fonction Edge « rappels ») : la notification, puis l'onglet voulu au toucher.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data?.json() || {}; } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || "Sport", {
+    body: m.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+    tag: m.tab || "sport", data: { tab: m.tab || "dashboard" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL(`./?tab=${encodeURIComponent(e.notification.data?.tab || "dashboard")}`, self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((fenetres) => {
+    const ouverte = fenetres.find((f) => f.url.startsWith(self.registration.scope));
+    return ouverte ? ouverte.navigate(url).then((f) => f?.focus()) : self.clients.openWindow(url);
+  }));
 });
