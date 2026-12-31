@@ -20,6 +20,8 @@ async function abonnementActuel() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+const TEXTE_RAPPELS = $("#rappels-etat").textContent;
+
 async function peindreRappels() {
   const carte = $("#rappels-carte");
   if (!state.user || state.user.is_demo) { carte.hidden = true; return; }
@@ -34,6 +36,7 @@ async function peindreRappels() {
     bouton.hidden = true; $("#rappels-choix").hidden = true; return;
   }
   const abo = await abonnementActuel();
+  etat.textContent = TEXTE_RAPPELS;
   bouton.hidden = false;
   bouton.textContent = abo ? "Couper les rappels sur ce téléphone" : "Activer les rappels";
   bouton.classList.toggle("btn-primary", !abo);

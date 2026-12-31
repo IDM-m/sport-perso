@@ -61,6 +61,7 @@ self.addEventListener("notificationclick", (e) => {
   const url = new URL(`./?tab=${encodeURIComponent(e.notification.data?.tab || "dashboard")}`, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((fenetres) => {
     const ouverte = fenetres.find((f) => f.url.startsWith(self.registration.scope));
-    return ouverte ? ouverte.navigate(url).then((f) => f?.focus()) : self.clients.openWindow(url);
+    const ouvrir = () => self.clients.openWindow(url);
+    return ouverte ? ouverte.navigate(url).then((f) => f?.focus()).catch(ouvrir) : ouvrir();
   }));
 });
