@@ -98,6 +98,7 @@ select cron.schedule('rappels-push', '0,30 * * * *', $$
   select net.http_post(
     url := 'https://robrtprxqqmlzogymrps.supabase.co/functions/v1/rappels',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select cron_secret from public.push_config where id = 1)),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000 -- le premier appel de la fonction peut dépasser 5 s
   );
 $$);
