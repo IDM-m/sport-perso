@@ -47,4 +47,17 @@ function dureeCardioSemaine({ prevue, faite }) {
   return Math.min(Math.floor(prevue * 1.5), Math.round(faite) + 1);
 }
 
-if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine };
+// Réponse de l'API Open Food Facts (produit par code-barres) → produit de la fiche Nutrition.
+function produitDepuisOFF(j) {
+  const p = j?.status === 1 ? j.product : null;
+  const kcal100 = Number(p?.nutriments?.["energy-kcal_100g"]);
+  if (!p?.product_name || !Number.isFinite(kcal100)) return null;
+  const marque = String(p.brands || "").split(",")[0].trim();
+  return {
+    nom: [p.product_name, marque].filter(Boolean).join(" · "),
+    kcal100, prot100: Number(p.nutriments.proteins_100g) || 0,
+    portion: Number(p.serving_quantity) > 0 ? Number(p.serving_quantity) : 100,
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF };

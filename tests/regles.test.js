@@ -61,3 +61,21 @@ test("cardio : +1 min si la durée a été faite, plafond +50 %", () => {
   assert.equal(dureeCardioSemaine({ prevue: 10 }), 10);
   assert.equal(dureeCardioSemaine({ prevue: 10, faite: 15 }), 15);
 });
+
+const { produitDepuisOFF } = require("../regles.js");
+
+test("fiche Open Food Facts lue en produit", () => {
+  const j = { status: 1, product: { product_name: "Pâte à tartiner", brands: "Nutella,Ferrero", serving_quantity: 15, nutriments: { "energy-kcal_100g": 539, proteins_100g: 6.3 } } };
+  assert.deepEqual(produitDepuisOFF(j), { nom: "Pâte à tartiner · Nutella", kcal100: 539, prot100: 6.3, portion: 15 });
+});
+
+test("produit inconnu ou sans calories : rien", () => {
+  assert.equal(produitDepuisOFF({ status: 0 }), null);
+  assert.equal(produitDepuisOFF({ status: 1, product: { product_name: "Eau", nutriments: {} } }), null);
+  assert.equal(produitDepuisOFF(null), null);
+});
+
+test("portion par défaut : 100 g", () => {
+  const j = { status: 1, product: { product_name: "Riz", nutriments: { "energy-kcal_100g": 130 } } };
+  assert.deepEqual(produitDepuisOFF(j), { nom: "Riz", kcal100: 130, prot100: 0, portion: 100 });
+});

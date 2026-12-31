@@ -165,6 +165,86 @@ for (const id of ["#al-liste", "#al-recents"]) {
   });
 }
 
+// ---------------- SCANNER DE CODE-BARRES ----------------
+// BarcodeDetector quand le navigateur l'a (Android), sinon ZXing chargé à la demande (iPhone).
+const ZXING = { src: "https://cdn.jsdelivr.net/npm/@zxing/browser@0.2.1/umd/zxing-browser.min.js", integrity: "sha384-HRtzk9lZgkbSgvUyQrnfC/GxiXZgwaNyD7hC9wcXlsBpDhkS80ISl73juef2FRuf" };
+const scan = { el: null, flux: null, controles: null, minuterie: null, fini: false };
+
+async function produitParCode(code) {
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=product_name,brands,nutriments,serving_quantity`);
+  if (!r.ok && r.status !== 404) throw new Error("service");
+  return produitDepuisOFF(await r.json());
+}
+
+function chargerZxing() {
+  if (window.ZXingBrowser) return Promise.resolve();
+  return new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    Object.assign(s, { src: ZXING.src, integrity: ZXING.integrity, crossOrigin: "anonymous", onload: ok, onerror: ko });
+    document.head.appendChild(s);
+  });
+}
+
+function fermerScanner() {
+  clearInterval(scan.minuterie);
+  scan.controles?.stop();
+  scan.flux?.getTracks().forEach((t) => t.stop());
+  Object.assign(scan, { flux: null, controles: null, minuterie: null });
+  if (scan.el) { fermerPanneau(scan.el); scan.el = null; }
+}
+
+async function codeLu(code) {
+  if (scan.fini) return;
+  scan.fini = true;
+  fermerScanner();
+  navigator.vibrate?.(60);
+  showToast("Code lu, recherche du produit…");
+  try {
+    const p = await produitParCode(code);
+    if (!p) { showToast("Produit inconnu : cherche-le par son nom"); $("#al-nom").focus(); return; }
+    montrerProduit(p);
+    $("#cb-resultat").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  } catch {
+    showToast("Recherche impossible : vérifie ta connexion");
+  }
+}
+
+async function ouvrirScanner() {
+  scan.fini = false;
+  scan.el = ouvrirPanneau("scanner", "Scanner un code-barres", fermerScanner);
+  scan.el.innerHTML = `
+    <header class="p-tete"><button type="button" class="p-fermer" data-a="fermer">✕ Fermer</button><span>Code-barres</span></header>
+    <div class="scan-zone"><video id="scan-video" playsinline muted></video><i class="scan-cadre" aria-hidden="true"></i></div>
+    <p class="scan-aide">Vise le code-barres du paquet, bien à plat et éclairé.</p>`;
+  scan.el.addEventListener("click", (e) => { if (e.target.closest("[data-a=fermer]")) fermerScanner(); });
+  const video = scan.el.querySelector("#scan-video");
+  const contraintes = { video: { facingMode: "environment" }, audio: false };
+  try {
+    const natif = "BarcodeDetector" in window && (await BarcodeDetector.getSupportedFormats()).includes("ean_13");
+    if (natif) {
+      scan.flux = await navigator.mediaDevices.getUserMedia(contraintes);
+      if (!scan.el) { fermerScanner(); return; }
+      video.srcObject = scan.flux;
+      await video.play();
+      const detecteur = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+      scan.minuterie = setInterval(async () => {
+        const codes = await detecteur.detect(video).catch(() => []);
+        if (codes[0]?.rawValue) codeLu(codes[0].rawValue);
+      }, 300);
+    } else {
+      await chargerZxing();
+      if (!scan.el) return;
+      const lecteur = new ZXingBrowser.BrowserMultiFormatReader();
+      scan.controles = await lecteur.decodeFromConstraints(contraintes, video, (resultat) => { if (resultat) codeLu(resultat.getText()); });
+      if (!scan.el) fermerScanner();
+    }
+  } catch (err) {
+    fermerScanner();
+    showToast(err?.name === "NotAllowedError" ? "Caméra refusée : autorise-la dans les réglages, ou cherche par nom" : "Caméra indisponible : cherche le produit par son nom");
+  }
+}
+$("#cb-scanner").addEventListener("click", ouvrirScanner);
+
 // ---------------- CE QU'IL RESTE AUJOURD'HUI ----------------
 function renderReste() {
   const bilan = bilanJour({ nutrition: state.nutritionJour, activite: state.activiteJour, seances: state.seancesJour, poidsKg: dernierPoids() });

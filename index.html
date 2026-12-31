@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Sport</title>
 <meta name="theme-color" content="#0B0F0E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://robrtprxqqmlzogymrps.supabase.co https://search.openfoodfacts.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://robrtprxqqmlzogymrps.supabase.co https://search.openfoodfacts.org https://world.openfoodfacts.org https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="Programme de la semaine, saisie des séances, poids et bilan calorique.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -470,6 +470,7 @@
           <input type="search" id="al-nom" placeholder="ex : skyr, riz cuit, poulet" aria-label="Nom de l'aliment" autocomplete="off">
           <button type="button" id="al-chercher" class="btn btn-primary">Chercher</button>
         </div>
+        <button type="button" id="cb-scanner" class="btn btn-ghost btn-block cb-scanner">Scanner un code-barres</button>
         <div id="cb-resultat" class="cb-resultat" hidden></div>
         <div id="al-liste" class="al-liste" aria-live="polite"></div>
         <div id="al-recents" class="al-liste"></div>
