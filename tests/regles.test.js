@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement, remplacerSeries } = require("../regles.js");
+const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, remplacerSeries, optionsExo } = require("../regles.js");
 
 const sets = (...reps) => ({ sets: reps.map((reps) => ({ reps })) });
 
@@ -107,13 +107,6 @@ test("remplaçants : les nouveaux exercices sont bien décrits", () => {
   }
 });
 
-test("remplacement : après un changement, on peut revenir à l'exercice prévu ou prendre un autre remplaçant", () => {
-  const exos = catalogue("Planche", "Planche sur les genoux", "Dead bug", "Planche latérale");
-  const id = (nom) => exos.find((e) => e.nom === nom).id;
-  assert.deepEqual(choixRemplacement({ exerciceId: id("Planche") }, exos).map((e) => e.nom), ["Planche sur les genoux", "Dead bug", "Planche latérale"]);
-  assert.deepEqual(choixRemplacement({ exerciceId: id("Dead bug"), origine: id("Planche") }, exos).map((e) => e.nom), ["Planche", "Planche sur les genoux", "Planche latérale"]);
-});
-
 test("remplacement : séries faites gardées, revenir à l'exercice prévu rend charge, reps et objectif prévus", () => {
   const series = [
     { exerciceId: "A", poidsKg: 60, reps: 8, cible: 62.5, done: true },
@@ -126,4 +119,13 @@ test("remplacement : séries faites gardées, revenir à l'exercice prévu rend 
   assert.deepEqual([series[1].exerciceId, series[1].poidsKg, series[1].reps, series[1].origine], ["D", 0, 10, "A"]);
   remplacerSeries(series, 1, "A", { poidsKg: 55, reps: 5 });
   assert.deepEqual([series[1].exerciceId, series[1].poidsKg, series[1].reps, series[1].cible, series[1].origine, series[1].prevu], ["A", 60, 8, 62.5, undefined, undefined]);
+});
+
+test("options d'exercice : ordre fixe (prévu puis équivalents), l'actuel marqué, rien sans équivalent", () => {
+  const exos = catalogue("Pompes", "Pompes inclinées", "Pompes sur les genoux", "Développé couché haltères", "Curl pupitre");
+  const id = (nom) => exos.find((e) => e.nom === nom).id;
+  const vue = (o) => o.map((e) => (e.actif ? "*" : "") + e.nom);
+  assert.deepEqual(vue(optionsExo({ exerciceId: id("Pompes") }, exos)), ["*Pompes", "Pompes inclinées", "Pompes sur les genoux", "Développé couché haltères"]);
+  assert.deepEqual(vue(optionsExo({ exerciceId: id("Pompes inclinées"), origine: id("Pompes") }, exos)), ["Pompes", "*Pompes inclinées", "Pompes sur les genoux", "Développé couché haltères"]);
+  assert.deepEqual(optionsExo({ exerciceId: id("Curl pupitre") }, exos), []);
 });

@@ -185,11 +185,10 @@ body.panneau-ouvert .rest-timer { display: none; }
 .salle-monter { padding: 12px; cursor: pointer; font-weight: 600; color: var(--green); background: rgba(110,231,183,0.08); border: 1px dashed var(--green); border-radius: var(--radius-sm); }
 .salle-chauffe, .salle-hausse { font-size: 13px; color: var(--text-dim); }
 .salle-changer { font-size: 13px; }
-.remplacants { font-size: 14px; }
-.remplacants summary { cursor: pointer; padding: 10px 0; color: var(--text-dim); font-weight: 600; }
-.remplacants div { display: flex; flex-direction: column; gap: 8px; }
-.remplacants button { min-height: 44px; padding: 10px 12px; text-align: left; font: inherit; font-weight: 600; color: var(--text); background: var(--surface-hi); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
-.remplacants p { margin: 8px 0 0; font-size: 12px; color: var(--text-dim); }
+.choix-exo { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.choix-exo button { min-height: 36px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-dim); background: var(--surface-hi); border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+.choix-exo button[aria-pressed="true"] { color: var(--bg); background: var(--green); border-color: var(--green); cursor: default; }
+.salle-corps .choix-exo, .circuit-effort .choix-exo, .circuit-repos .choix-exo { justify-content: center; }
 .salle-resume { grid-template-columns: repeat(2, 1fr); }
 
 /* Nutrition */

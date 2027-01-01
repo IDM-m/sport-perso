@@ -1598,6 +1598,15 @@ function groupMuscuBlocks() {
   return blocks;
 }
 
+// Rangée « exercice prévu + équivalents » (regles.js), un toucher pour changer. Sert à l'onglet
+// Séance, au mode salle et au mode circuit ; i = série à partir de laquelle on remplace.
+function htmlChoixExo(serie, i) {
+  const options = optionsExo(serie, state.exercices);
+  if (!options.length) return "";
+  return `<div class="choix-exo" role="group" aria-label="Choisir l'exercice (pour aujourd'hui)">${options.map((x) =>
+    `<button type="button" data-a="remplacer" data-i="${i}" data-id="${esc(x.id)}" aria-pressed="${x.actif}">${esc(x.nom)}</button>`).join("")}</div>`;
+}
+
 function renderSerieRows() {
   const blocks = groupMuscuBlocks();
   // Superset : un bloc dont la dernière série a 0 s de repos s'enchaîne avec le suivant ;
@@ -1630,6 +1639,7 @@ function renderSerieRows() {
           <button type="button" class="exo-rest-start" title="Lancer le repos" aria-label="Lancer le repos pour ${nom}">⏱</button>
           <button type="button" class="exo-block-remove" title="Retirer cet exercice" aria-label="Retirer cet exercice">✕</button>
         </div>
+        ${(() => { const i = block.indices.find((k) => !state.muscuSeries[k].done); return i === undefined ? "" : htmlChoixExo(state.muscuSeries[i], i); })()}
         <p class="exo-last" hidden></p>
         <div class="exo-block-rows">${rowsHtml}</div>
       </div>`;
@@ -1824,6 +1834,13 @@ $("#muscu-series-list").addEventListener("click", (e) => {
   });
   renderSerieRows();
   showToast(`Charge passée à ${fmtKg(kg)} kg`);
+});
+
+$("#muscu-series-list").addEventListener("click", (e) => {
+  const b = e.target.closest('.choix-exo [data-a="remplacer"]');
+  if (!b || b.getAttribute("aria-pressed") === "true") return;
+  remplacerExercice(Number(b.dataset.i), b.dataset.id);
+  renderSerieRows();
 });
 
 // ---------------- CHRONO DE REPOS ----------------

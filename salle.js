@@ -114,6 +114,7 @@ function peindreSalle() {
     salle.el.innerHTML = `${tete}
       <div class="salle-corps">
         <h2>${esc(nomExo(r.exerciceId))}</h2>
+        ${r.done ? "" : htmlChoixExo(r, salle.i)}
         <p class="salle-rang">Série ${memes.indexOf(salle.i) + 1} sur ${memes.length}${r.done ? " · déjà faite" : ""}</p>
         <p class="salle-dernier exo-last">${perf}</p>
         ${suggeree ? `<button type="button" class="salle-monter" data-a="monter" data-kg="${suggeree}">Objectif atteint la dernière fois : passer à ${fmtKg(suggeree)} kg</button>` : ""}
@@ -122,7 +123,6 @@ function peindreSalle() {
         ${champ("reps", estEnSecondes(nomExo(r.exerciceId)) ? "Secondes" : "Répétitions", r.reps, estEnSecondes(nomExo(r.exerciceId)) ? 5 : 1, "numeric")}
         ${champ("pauseSec", "Repos (s)", r.pauseSec, 15, "numeric")}
         ${suivant ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(suivant.exerciceId))}</p>` : ""}
-        ${htmlRemplacants(r)}
         <select class="add-exo-select salle-changer" aria-label="Changer d'exercice"><option value="">Machine prise ? Changer d'exercice…</option>${optgroupsParGroupeMusculaire(state.exercices.filter((x) => x.type === "muscu" && x.id !== r.exerciceId))}</select>
       </div>
       <div class="salle-repos" id="salle-repos" hidden>
@@ -210,17 +210,6 @@ function clicSalle(e) {
   }
   peindreSalle();
   salle.el.querySelector(".salle-fait")?.focus();
-}
-
-// Les 3 remplaçants prévus (regles.js), repliés sous un bouton : mode salle et mode circuit.
-function htmlRemplacants(serie) {
-  const liste = choixRemplacement(serie, state.exercices);
-  if (!liste.length) return "";
-  return `<details class="remplacants">
-      <summary>Pas possible ? Remplacer cet exercice</summary>
-      <div>${liste.map((x) => `<button type="button" data-a="remplacer" data-id="${esc(x.id)}">${x.id === serie.origine ? "Revenir à " : ""}${esc(x.nom)}</button>`).join("")}</div>
-      <p>Pour aujourd'hui seulement : ton programme ne change pas.</p>
-    </details>`;
 }
 
 // Remplacement pour la séance du jour (règle dans regles.js), puis sauvegarde du brouillon.

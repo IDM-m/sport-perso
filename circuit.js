@@ -148,7 +148,7 @@ function htmlCircuit(st, faites) {
         <b class="circuit-temps" id="circuit-temps" role="timer" aria-live="off"></b>
         <p class="salle-suivant">Ensuite : ${esc(nom)}</p>
         <p class="salle-rang">${rang}</p>
-        ${htmlRemplacants(r)}
+        ${htmlChoixExo(r, st.i)}
       </div>
       <div class="salle-bas">
         <button type="button" class="salle-fait" data-a="passer">Passer le repos</button>
@@ -161,9 +161,9 @@ function htmlCircuit(st, faites) {
       <p class="circuit-phase is-effort">${enSecondesI(st.i) ? "Tiens" : "Effort"}</p>
       <h2>${esc(nom)}</h2>
       <p class="salle-rang">${rang}</p>
+      ${htmlChoixExo(r, st.i)}
       <b class="circuit-temps" id="circuit-temps" role="timer" aria-live="off"></b>
       ${suivante >= 0 && suivante !== st.i ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(series[suivante].exerciceId))}</p>` : ""}
-      ${htmlRemplacants(r)}
     </div>
     <div class="salle-bas">
       <button type="button" class="salle-fait" data-a="fait">${enSecondesI(st.i) ? "Terminer maintenant" : "Fait ✓"}</button>
@@ -190,6 +190,7 @@ function clicCircuit(e) {
   } else if (a === "fait") {
     st = apresEffort(st, maintenant);
   } else if (a === "remplacer") {
+    if (b.getAttribute("aria-pressed") === "true") return; // déjà choisi : ne pas relancer le chrono
     remplacerExercice(st.i, b.dataset.id);
     if (st.phase === "effort") st = etatEffort(st.i, maintenant); // le chrono repart sur le nouvel exercice
     circuit.cle = ""; // même série, même phase : forcer le nouveau dessin

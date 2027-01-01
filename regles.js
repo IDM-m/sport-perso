@@ -137,12 +137,14 @@ function remplacantsDe(nom, exercices) {
   return (REMPLACANTS[nom] || []).map((n) => exercices.find((e) => e.nom === n)).filter(Boolean);
 }
 
-// Choix proposés pour une série : l'exercice prévu au programme (s'il a déjà été remplacé)
-// puis ses remplaçants, sans celui qui est en cours.
-function choixRemplacement(serie, exercices) {
+// Choix affichés pour une série, dans un ordre qui ne bouge pas : l'exercice prévu au programme,
+// puis ses équivalents ; celui en cours est marqué actif. Vide s'il n'a pas d'équivalent connu.
+function optionsExo(serie, exercices) {
   const prevu = exercices.find((e) => e.id === (serie.origine || serie.exerciceId));
   if (!prevu) return [];
-  return [prevu, ...remplacantsDe(prevu.nom, exercices)].filter((e) => e.id !== serie.exerciceId);
+  const equivalents = remplacantsDe(prevu.nom, exercices);
+  if (!equivalents.length) return [];
+  return [prevu, ...equivalents].map((e) => ({ ...e, actif: e.id === serie.exerciceId }));
 }
 
 // Remplace l'exercice de la série i et des séries pas encore faites du même exercice (séance du jour).
@@ -166,4 +168,4 @@ function remplacerSeries(series, i, id, connu) {
   return true;
 }
 
-if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement, remplacerSeries };
+if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, optionsExo, remplacerSeries };
