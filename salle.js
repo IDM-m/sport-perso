@@ -223,17 +223,10 @@ function htmlRemplacants(serie) {
     </details>`;
 }
 
-// Remplace l'exercice de la série i et des séries pas encore faites du même exercice, pour cette
-// séance seulement (le programme ne change pas), avec la dernière charge connue du nouveau.
+// Remplacement pour la séance du jour (règle dans regles.js), puis sauvegarde du brouillon.
 function remplacerExercice(i, id) {
   const ancien = state.muscuSeries[i]?.exerciceId;
-  if (!id || !ancien || id === ancien) return;
-  const connu = getLS(LS_LAST_SERIE, {})[id];
-  state.muscuSeries.forEach((s, k) => {
-    if (k !== i && (s.done || s.exerciceId !== ancien)) return;
-    const origine = s.origine || ancien;
-    Object.assign(s, { exerciceId: id, origine: id === origine ? undefined : origine, poidsKg: connu?.poidsKg || 0, reps: connu?.reps || s.reps, cible: 0, done: false });
-  });
+  if (!remplacerSeries(state.muscuSeries, i, id, getLS(LS_LAST_SERIE, {})[id])) return;
   persistMuscuDraft();
   showToast(`${nomExo(id)} à la place de ${nomExo(ancien)}`);
 }

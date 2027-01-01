@@ -145,4 +145,25 @@ function choixRemplacement(serie, exercices) {
   return [prevu, ...remplacantsDe(prevu.nom, exercices)].filter((e) => e.id !== serie.exerciceId);
 }
 
-if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement };
+// Remplace l'exercice de la série i et des séries pas encore faites du même exercice (séance du jour).
+// La 1re fois, garde l'exercice prévu et ses valeurs (charge, reps, objectif) pour pouvoir y revenir.
+// connu : dernière série notée du nouvel exercice ({ poidsKg, reps }), ou rien.
+function remplacerSeries(series, i, id, connu) {
+  const ancien = series[i]?.exerciceId;
+  if (!id || !ancien || id === ancien) return false;
+  series.forEach((s, k) => {
+    if (k !== i && (s.done || s.exerciceId !== ancien)) return;
+    const origine = s.origine || ancien;
+    const prevu = s.prevu || { poidsKg: s.poidsKg, reps: s.reps, cible: s.cible };
+    if (id === origine) {
+      Object.assign(s, { exerciceId: id, ...prevu, done: false });
+      delete s.origine;
+      delete s.prevu;
+    } else {
+      Object.assign(s, { exerciceId: id, origine, prevu, poidsKg: connu?.poidsKg || 0, reps: connu?.reps || s.reps, cible: 0, done: false });
+    }
+  });
+  return true;
+}
+
+if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement, remplacerSeries };

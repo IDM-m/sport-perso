@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement } = require("../regles.js");
+const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement, remplacerSeries } = require("../regles.js");
 
 const sets = (...reps) => ({ sets: reps.map((reps) => ({ reps })) });
 
@@ -112,4 +112,18 @@ test("remplacement : après un changement, on peut revenir à l'exercice prévu 
   const id = (nom) => exos.find((e) => e.nom === nom).id;
   assert.deepEqual(choixRemplacement({ exerciceId: id("Planche") }, exos).map((e) => e.nom), ["Planche sur les genoux", "Dead bug", "Planche latérale"]);
   assert.deepEqual(choixRemplacement({ exerciceId: id("Dead bug"), origine: id("Planche") }, exos).map((e) => e.nom), ["Planche", "Planche sur les genoux", "Planche latérale"]);
+});
+
+test("remplacement : séries faites gardées, revenir à l'exercice prévu rend charge, reps et objectif prévus", () => {
+  const series = [
+    { exerciceId: "A", poidsKg: 60, reps: 8, cible: 62.5, done: true },
+    { exerciceId: "A", poidsKg: 60, reps: 8, cible: 62.5, done: false },
+    { exerciceId: "C", poidsKg: 10, reps: 12, cible: 0, done: false },
+  ];
+  remplacerSeries(series, 1, "B", { poidsKg: 20, reps: 10 });
+  assert.deepEqual(series.map((s) => [s.exerciceId, s.poidsKg, s.reps]), [["A", 60, 8], ["B", 20, 10], ["C", 10, 12]]);
+  remplacerSeries(series, 1, "D", undefined);
+  assert.deepEqual([series[1].exerciceId, series[1].poidsKg, series[1].reps, series[1].origine], ["D", 0, 10, "A"]);
+  remplacerSeries(series, 1, "A", { poidsKg: 55, reps: 5 });
+  assert.deepEqual([series[1].exerciceId, series[1].poidsKg, series[1].reps, series[1].cible, series[1].origine, series[1].prevu], ["A", 60, 8, 62.5, undefined, undefined]);
 });
