@@ -9,6 +9,7 @@ const MESSAGES: Record<string, { title: string; body: string; tab: string }> = {
   seance: { title: "Séance du jour", body: "Pas encore de séance aujourd'hui. Même un circuit maison compte.", tab: "seance" },
   pesee: { title: "Pèse-toi", body: "Ça fait 3 jours sans pesée. Une pesée le matin, à jeun, suffit.", tab: "poids" },
   bilan: { title: "Ton bilan de la semaine", body: "Le bilan du dimanche est prêt sur l'accueil.", tab: "dashboard" },
+  repas: { title: "Repas du jour", body: "Rien de noté aujourd'hui. Tes repas récents se remettent en un toucher.", tab: "nutrition" },
 };
 
 const json = (data: unknown, status = 200) =>

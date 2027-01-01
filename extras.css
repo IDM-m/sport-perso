@@ -430,3 +430,8 @@ body.panneau-ouvert .rest-timer { display: none; }
 .rappels-choix { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 4px; }
 .rappels-choix label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .rappels-choix input { width: 20px; height: 20px; accent-color: var(--green); }
+
+/* Pesée du jour sur l'accueil */
+.pesee-rapide .inline-form input { min-height: 44px; }
+.pesee-rapide .inline-form .btn { min-height: 44px; }
+.pesee-rapide-tard { display: block; margin: 10px auto 0; color: var(--text-dim); }

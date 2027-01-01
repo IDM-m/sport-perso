@@ -805,6 +805,28 @@ $("#poids-save").addEventListener("click", async () => {
   await refreshAll();
 });
 
+// Pesée du jour sur l'accueil : même enregistrement (et mêmes garde-fous) que l'onglet Poids.
+const LS_PESEE_TARD = "sport_pesee_plus_tard"; // date du jour où « Plus tard » a été touché
+function renderPeseeRapide() {
+  const today = toDateStr();
+  const faite = state.poidsHistorique.some((p) => p.date === today);
+  $("#pesee-rapide").hidden = faite || getLS(LS_PESEE_TARD, "") === today;
+  if (faite) $("#pesee-rapide-kg").value = "";
+  $("#pesee-rapide-aide").textContent = state.poidsHistorique.length
+    ? "Le matin, à jeun, après être passé aux toilettes."
+    : "Ta première pesée rend justes tes calories, ton déficit et ton trajet.";
+}
+$("#pesee-rapide-ok").addEventListener("click", () => {
+  if (!$("#pesee-rapide-kg").value.trim()) { showToast("Entre ton poids, ex. 88,4"); $("#pesee-rapide-kg").focus(); return; }
+  $("#poids-input").value = $("#pesee-rapide-kg").value;
+  $("#poids-date").value = toDateStr();
+  $("#poids-save").click(); // vide le champ de l'onglet Poids et relance refreshAll s'il enregistre
+});
+$("#pesee-rapide-kg").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); $("#pesee-rapide-ok").click(); }
+});
+$("#pesee-rapide-tard").addEventListener("click", () => { setLS(LS_PESEE_TARD, toDateStr()); renderPeseeRapide(); });
+
 // Listes longues : 7 lignes, puis le bouton placé juste après la liste montre le reste.
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".voir-plus");
@@ -3027,6 +3049,7 @@ async function refreshAll(dejaCharge = false) {
   await majCorrection();
   bornerChampsDate();
   renderProfilHint();
+  renderPeseeRapide();
   renderPoidsList();
   renderWeightChart();
   renderJourney();

@@ -44,7 +44,7 @@ async function peindreRappels() {
   $("#rappels-choix").hidden = !abo;
   if (Notification.permission === "denied") etat.textContent = "Les notifications sont bloquées pour cette app : autorise-les dans les réglages du téléphone.";
   if (abo) {
-    const { data } = await sb.from("rappels_reglages").select("seance, pesee, bilan").eq("user_id", state.user.id).maybeSingle();
+    const { data } = await sb.from("rappels_reglages").select("seance, pesee, bilan, repas").eq("user_id", state.user.id).maybeSingle();
     $$("#rappels-choix [data-rappel]").forEach((c) => { c.checked = data ? data[c.dataset.rappel] !== false : true; });
   }
 }

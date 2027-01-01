@@ -122,6 +122,18 @@
         <button type="button" id="profil-hint-btn" class="btn btn-primary btn-block">Compléter mon profil</button>
       </div>
 
+      <!-- Tant qu'il n'y a pas de pesée du jour : la saisie directement sur l'accueil -->
+      <div class="card pesee-rapide" id="pesee-rapide" hidden>
+        <h3 class="card-label">Pesée du jour</h3>
+        <p class="card-head-sub" id="pesee-rapide-aide"></p>
+        <div class="inline-form">
+          <input type="text" id="pesee-rapide-kg" placeholder="ex : 88,4" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Poids du jour en kg">
+          <span class="unit-suffix">kg</span>
+          <button type="button" id="pesee-rapide-ok" class="btn btn-primary">Enregistrer</button>
+        </div>
+        <button type="button" id="pesee-rapide-tard" class="link-inline pesee-rapide-tard">Plus tard</button>
+      </div>
+
       <!-- AUJOURD'HUI : le déficit en grand, les 3 chiffres qui le font, la séance prévue -->
       <div class="card hero-card">
         <p class="card-eyebrow" id="hero-date">Aujourd'hui</p>
@@ -649,13 +661,14 @@
       <h2 class="sr-only">Profil</h2>
       <div class="card" id="rappels-carte" hidden>
         <h3 class="card-label">Rappels sur ce téléphone</h3>
-        <p class="card-head-sub" id="rappels-etat">Une notification pour ta séance (17 h 30, si elle n'est pas faite), ta pesée (8 h, après 3 jours sans) et ton bilan du dimanche (19 h).</p>
+        <p class="card-head-sub" id="rappels-etat">Une notification pour ta séance (17 h 30, si elle n'est pas faite), ta pesée (8 h, après 3 jours sans), tes repas (20 h 30, si rien n'est noté) et ton bilan du dimanche (19 h).</p>
         <button type="button" id="rappels-activer" class="btn btn-primary btn-block">Activer les rappels</button>
         <fieldset class="rappels-choix" id="rappels-choix" hidden>
           <legend class="sr-only">Rappels à recevoir</legend>
           <label><input type="checkbox" data-rappel="seance" checked> Séance du jour</label>
           <label><input type="checkbox" data-rappel="pesee" checked> Pesée</label>
           <label><input type="checkbox" data-rappel="bilan" checked> Bilan du dimanche</label>
+          <label><input type="checkbox" data-rappel="repas" checked> Repas du soir</label>
         </fieldset>
       </div>
       <div class="card">
