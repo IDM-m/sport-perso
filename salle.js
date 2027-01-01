@@ -217,6 +217,11 @@ function remplacerExercice(i, id) {
   const ancien = state.muscuSeries[i]?.exerciceId;
   if (!remplacerSeries(state.muscuSeries, i, id, getLS(LS_LAST_SERIE, {})[id])) return;
   persistMuscuDraft();
+  // Garder le même choix sur la liste du jour (onglet Séance).
+  if (state.muscuProgramme != null) {
+    noterChoix(state.muscuProgramme, state.muscuSeries[i].origine || id, id);
+    renderProgrammeJour();
+  }
   showToast(`${nomExo(id)} à la place de ${nomExo(ancien)}`);
 }
 

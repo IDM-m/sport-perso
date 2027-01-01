@@ -170,4 +170,13 @@ function remplacerSeries(series, i, id, connu) {
   return true;
 }
 
-if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, optionsExo, remplacerSeries };
+// Applique les choix faits sur la liste du jour ({ idPrévu: idChoisi }) à des séries chargées
+// depuis le programme. connuDe(id) : dernière série notée de cet exercice, ou rien.
+function appliquerChoix(series, choix, connuDe) {
+  for (const [prevu, nouveau] of Object.entries(choix || {})) {
+    const i = series.findIndex((s) => s.exerciceId === prevu && !s.origine && !s.done);
+    if (i >= 0) remplacerSeries(series, i, nouveau, connuDe(nouveau));
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, optionsExo, remplacerSeries, appliquerChoix };

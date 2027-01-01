@@ -2,7 +2,7 @@
 // Fichiers de l'app : la copie du téléphone d'abord, mise à jour en arrière-plan (une mise en
 // ligne se voit à l'ouverture suivante). Bibliothèques versionnées : copie du téléphone seule.
 // Lectures Supabase : réseau d'abord, mais la dernière réponse sert si le réseau traîne (4 s).
-const CACHE = "sport-v12";
+const CACHE = "sport-v13";
 const DONNEES = "sport-data"; // effacé à la déconnexion
 const API = "robrtprxqqmlzogymrps.supabase.co";
 const COQUILLE = ["./", "index.html", "style.css", "config.js", "demo.js", "regles.js", "app.js", "extras.css", "outbox.js", "salle.js", "circuit.js", "programme.js", "nutrition.js", "corps.js", "composition.js", "corps3d.js", "coach.js", "semaine.js", "rappels.js", "manifest.json", "icons/icon-192.png"];

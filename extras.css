@@ -439,3 +439,10 @@ body.panneau-ouvert .rest-timer { display: none; }
 .pesee-rapide .inline-form input { min-height: 44px; }
 .pesee-rapide .inline-form .btn { min-height: 44px; }
 .pesee-rapide-tard { display: block; margin: 10px auto 0; color: var(--text-dim); }
+
+/* Liste du jour : changer un exercice pour aujourd'hui */
+.pe-changer { display: inline-flex; align-items: center; margin-top: 4px; min-height: 32px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--green); background: transparent; border: 1px solid rgba(110,231,183,0.4); border-radius: 999px; cursor: pointer; }
+.pe-changer[aria-expanded="true"] { background: rgba(110,231,183,0.1); }
+.programme-exos li span .pe-changer { display: flex; width: max-content; }
+.programme-exos li.is-change span { color: var(--green); }
+.programme-exos li .pe-choix { grid-column: 1 / -1; margin: 2px 0 4px 32px; }

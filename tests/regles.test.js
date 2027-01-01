@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, remplacerSeries, optionsExo } = require("../regles.js");
+const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, remplacerSeries, optionsExo, appliquerChoix } = require("../regles.js");
 
 const sets = (...reps) => ({ sets: reps.map((reps) => ({ reps })) });
 
@@ -140,4 +140,16 @@ test("remplacement : revenir en arrière ne touche pas les séries d'un exercice
   remplacerSeries(series, 0, "M", undefined);
   assert.deepEqual(series.map((s) => s.exerciceId), ["M", "M", "E"]);
   assert.equal(series[2].origine, undefined);
+});
+
+test("choix faits sur la liste du jour : appliqués au chargement de la séance, prévu rendu possible", () => {
+  const series = [
+    { exerciceId: "A", poidsKg: 60, reps: 8, cible: 8, done: false },
+    { exerciceId: "A", poidsKg: 60, reps: 8, cible: 8, done: false },
+    { exerciceId: "C", poidsKg: 10, reps: 12, cible: 12, done: false },
+  ];
+  appliquerChoix(series, { A: "B", Z: "Y" }, (id) => (id === "B" ? { poidsKg: 20, reps: 10 } : undefined));
+  assert.deepEqual(series.map((s) => [s.exerciceId, s.poidsKg, s.origine]), [["B", 20, "A"], ["B", 20, "A"], ["C", 10, undefined]]);
+  appliquerChoix(series, { A: "B" }, () => undefined); // déjà appliqué : rien ne bouge
+  assert.deepEqual(series.map((s) => s.exerciceId), ["B", "B", "C"]);
 });

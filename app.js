@@ -2182,6 +2182,23 @@ function renderProgrammeSemaine() {
   }).join("");
 }
 
+// Choix d'exercice faits sur la liste du jour, gardés pour la journée :
+// { date, jours: { [jour]: { [idPrévu]: idChoisi } } }. Le programme, lui, ne change pas.
+const LS_CHOIX_JOUR = "sport_choix_jour";
+function choixDuJour(jour) {
+  const c = getLS(LS_CHOIX_JOUR, null);
+  return c?.date === toDateStr() ? c.jours?.[jour] || {} : {};
+}
+function noterChoix(jour, prevu, id) {
+  let c = getLS(LS_CHOIX_JOUR, null);
+  if (c?.date !== toDateStr()) c = { date: toDateStr(), jours: {} };
+  const j = (c.jours[jour] = c.jours[jour] || {});
+  if (id === prevu) delete j[prevu];
+  else j[prevu] = id;
+  setLS(LS_CHOIX_JOUR, c);
+}
+let ligneOuverte = null; // exercice prévu dont les équivalents sont dépliés dans la liste du jour
+
 function renderProgrammeJour() {
   renderHeroSeance();
   syncSeancesProfil();
@@ -2220,13 +2237,23 @@ function renderProgrammeJour() {
     const [fleche, mot] = SENS[c.sens];
     return `${fmtKg(c.kg)} kg <span class="pe-sens is-${c.sens}" aria-hidden="true">${fleche}</span><span class="sr-only">${mot}</span>`;
   };
+  const choix = p ? choixDuJour(p.jour) : {};
   $("#programme-exos").innerHTML = lignes.map((l, i) => {
-    const charges = l.ids.map(chargeTxt);
+    // Une ligne simple peut changer d'exercice (pas un superset) : prévu + équivalents.
+    const prevu = !l.superset && l.ids[0];
+    const choisi = prevu && choix[prevu] && state.exercices.some((x) => x.id === choix[prevu]) ? choix[prevu] : prevu;
+    const options = prevu ? optionsExo({ exerciceId: choisi, origine: choisi !== prevu ? prevu : undefined }, state.exercices) : [];
+    const change = choisi !== prevu;
+    const charges = change ? [] : l.ids.map(chargeTxt);
+    const ouverte = options.length && ligneOuverte === prevu;
     return `
-    <li${l.superset ? ` class="is-superset"` : ""}>
+    <li class="${l.superset ? "is-superset" : ""}${change ? " is-change" : ""}">
       <i>${i + 1}</i>
-      <span>${esc(l.nom)}${l.superset ? `<small>Superset</small>` : ""}</span>
+      <span>${esc(change ? nomExoApp(choisi) : l.nom)}${l.superset ? `<small>Superset</small>` : ""}${change ? `<small>à la place de ${esc(l.nom)}</small>` : ""}${options.length ? `
+        <button type="button" class="pe-changer" data-prevu="${esc(prevu)}" aria-expanded="${!!ouverte}">⇄ Changer</button>` : ""}</span>
       <b>${l.detail}${charges.some(Boolean) ? `<em class="pe-charge">${charges.map((c) => c || "–").join(" + ")}</em>` : ""}</b>
+      ${ouverte ? `<div class="choix-exo pe-choix" role="group" aria-label="Choisir l'exercice pour aujourd'hui">${options.map((x) =>
+        `<button type="button" data-prevu="${esc(prevu)}" data-id="${esc(x.id)}" aria-pressed="${x.actif}">${esc(x.nom)}</button>`).join("")}</div>` : ""}
     </li>`;
   }).join("");
   $("#programme-exos").hidden = !muscu.length;
@@ -2311,6 +2338,8 @@ async function seriesDepuisProgramme(p) {
 async function chargerProgrammeMuscu(p) {
   const series = await seriesDepuisProgramme(p);
   if (!series.length) return false;
+  const connus = getLS(LS_LAST_SERIE, {});
+  appliquerChoix(series, choixDuJour(p.jour), (id) => connus[id]);
   if (!chargerSeriesDansFormulaire(series, `${p.nom} chargé`)) return false;
   state.muscuProgramme = p.jour;
   persistMuscuDraft();
@@ -2367,6 +2396,27 @@ document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible" || !state.user || !jourPrepare || jourPrepare === toDateStr()) return;
   await refreshAll();
   await preparerSeanceDuJour();
+});
+
+$("#programme-exos").addEventListener("click", (e) => {
+  const ouvrir = e.target.closest(".pe-changer");
+  if (ouvrir) {
+    ligneOuverte = ligneOuverte === ouvrir.dataset.prevu ? null : ouvrir.dataset.prevu;
+    return renderProgrammeJour();
+  }
+  const b = e.target.closest(".pe-choix button");
+  const p = programmeDuJour(jourVu());
+  if (!b || !p) return;
+  const { prevu, id } = b.dataset;
+  ligneOuverte = null;
+  if (b.getAttribute("aria-pressed") !== "true") {
+    noterChoix(p.jour, prevu, id);
+    // La séance de ce jour est déjà dans le formulaire : on la change aussi.
+    const i = state.muscuProgramme === p.jour ? state.muscuSeries.findIndex((s) => !s.done && (s.origine || s.exerciceId) === prevu) : -1;
+    if (i >= 0) { remplacerExercice(i, id); renderSerieRows(); }
+    else showToast(`${nomExoApp(id)} pour aujourd'hui`);
+  }
+  renderProgrammeJour();
 });
 
 $("#programme-load-muscu").addEventListener("click", async () => {
@@ -2518,7 +2568,9 @@ function renderReprises() {
 function chargerSeriesDansFormulaire(series, message) {
   if (saisieEnCours() && !confirm("Remplacer la saisie en cours ?")) return false;
   state.muscuProgramme = null; // une autre source (séance passée, modèle) : plus la séance du programme
-  state.muscuSeries = series.map(({ exerciceId, reps, poidsKg, pauseSec, cible }) => ({ exerciceId, reps, poidsKg, pauseSec, ...(cible ? { cible } : {}) }));
+  // origine / prevu : exercice remplacé pour aujourd'hui (choix fait sur la liste du jour), pour pouvoir y revenir.
+  state.muscuSeries = series.map(({ exerciceId, reps, poidsKg, pauseSec, cible, origine, prevu }) =>
+    ({ exerciceId, reps, poidsKg, pauseSec, ...(cible ? { cible } : {}), ...(origine ? { origine, prevu } : {}) }));
   stopRest();
   renderSerieRows();
   if (message) showToast(message);
