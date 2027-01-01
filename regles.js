@@ -153,8 +153,10 @@ function optionsExo(serie, exercices) {
 function remplacerSeries(series, i, id, connu) {
   const ancien = series[i]?.exerciceId;
   if (!id || !ancien || id === ancien) return false;
+  // Même exercice ET même exercice prévu : une série déjà prévue sur le nouvel exercice n'est pas emportée.
+  const prevuDe = (s) => s.origine || s.exerciceId;
   series.forEach((s, k) => {
-    if (k !== i && (s.done || s.exerciceId !== ancien)) return;
+    if (k !== i && (s.done || s.exerciceId !== ancien || prevuDe(s) !== prevuDe(series[i]))) return;
     const origine = s.origine || ancien;
     const prevu = s.prevu || { poidsKg: s.poidsKg, reps: s.reps, cible: s.cible };
     if (id === origine) {

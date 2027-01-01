@@ -129,3 +129,15 @@ test("options d'exercice : ordre fixe (prévu puis équivalents), l'actuel marqu
   assert.deepEqual(vue(optionsExo({ exerciceId: id("Pompes inclinées"), origine: id("Pompes") }, exos)), ["Pompes", "*Pompes inclinées", "Pompes sur les genoux", "Développé couché haltères"]);
   assert.deepEqual(optionsExo({ exerciceId: id("Curl pupitre") }, exos), []);
 });
+
+test("remplacement : revenir en arrière ne touche pas les séries d'un exercice déjà prévu plus loin", () => {
+  const series = [
+    { exerciceId: "M", poidsKg: 30, reps: 8, cible: 0, done: false },
+    { exerciceId: "M", poidsKg: 30, reps: 8, cible: 0, done: false },
+    { exerciceId: "E", poidsKg: 8, reps: 12, cible: 0, done: false },
+  ];
+  remplacerSeries(series, 0, "E", { poidsKg: 8, reps: 12 });
+  remplacerSeries(series, 0, "M", undefined);
+  assert.deepEqual(series.map((s) => s.exerciceId), ["M", "M", "E"]);
+  assert.equal(series[2].origine, undefined);
+});
