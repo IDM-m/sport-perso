@@ -73,7 +73,7 @@ function genererDonneesDemo() {
   const id = (prefixe) => `${prefixe}-${++n}`;
   const db = { exercices: [], profil: [], poids: [], seances: [], series: [], records: [], nutrition_jour: [], activite_jour: [], programme_jours: [] };
 
-  for (const [nom, type, groupe_musculaire, met, suivi_record] of DEMO_CATALOGUE) {
+  for (const [nom, type, groupe_musculaire, met, suivi_record] of [...DEMO_CATALOGUE, ...NOUVEAUX_EXERCICES]) {
     db.exercices.push({ id: id("ex"), user_id: U, nom, type, groupe_musculaire, met, suivi_record, created_at: new Date().toISOString() });
   }
   const exo = (nom) => db.exercices.find((x) => x.nom === nom);

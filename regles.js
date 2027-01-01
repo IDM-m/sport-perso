@@ -60,4 +60,89 @@ function produitDepuisOFF(j) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF };
+// Trois remplaçants par exercice, du plus proche au plus éloigné : même muscle, autre matériel,
+// ou version plus facile quand l'exercice ne passe pas. Valables pour la séance du jour seulement.
+const REMPLACANTS = {
+  // Pecs
+  "Développé couché barre": ["Développé couché haltères", "Développé incliné Smith", "Pompes"],
+  "Développé couché haltères": ["Développé couché barre", "Dips machine", "Pompes"],
+  "Développé incliné haltères": ["Développé incliné Smith", "Développé couché haltères", "Pompes déclinées"],
+  "Développé incliné Smith": ["Développé incliné haltères", "Développé couché haltères", "Pompes déclinées"],
+  "Pec fly": ["Écarté haltères", "Développé couché haltères", "Pompes"],
+  "Pompes": ["Pompes inclinées", "Pompes sur les genoux", "Développé couché haltères"],
+  "Dips machine": ["Dips assistées", "Développé couché haltères", "Dips sur banc"],
+  // Épaules
+  "Développé Arnold": ["Développé haltères assis", "Développé militaire", "Élévation frontale"],
+  "Développé haltères assis": ["Développé Arnold", "Développé militaire", "Élévation latérale"],
+  "Développé militaire": ["Développé haltères assis", "Développé Arnold", "Élévation latérale"],
+  "Élévation latérale": ["Élévation latérale à la poulie", "Développé haltères assis", "Élévation frontale"],
+  "Oiseau à la poulie": ["Oiseau haltères", "Reverse pec deck", "Face pull"],
+  "Reverse pec deck": ["Oiseau haltères", "Oiseau à la poulie", "Face pull"],
+  "Oiseau haltères": ["Reverse pec deck", "Oiseau à la poulie", "Face pull"],
+  "Rotation externe haltères": ["Rotation externe à la poulie", "Face pull", "Oiseau haltères"],
+  // Dos
+  "Rowing": ["T-bar row", "Rowing haltère unilatéral", "Tirage horizontal bilatéral"],
+  "Rowing haltère unilatéral": ["Rowing", "Tirage horizontal unilatéral", "T-bar row"],
+  "Soulevé de terre": ["Soulevé de terre roumain", "Hyperextensions lombaires", "Rowing"],
+  "Superman": ["Hyperextensions lombaires", "Bird dog", "Planche"],
+  "Tirage horizontal bilatéral": ["Tirage horizontal unilatéral", "Rowing", "Rowing haltère unilatéral"],
+  "Tirage vertical bilatéral": ["Tirage vertical unilatéral", "Tractions", "Tractions assistées"],
+  "Tirage vertical unilatéral": ["Tirage vertical bilatéral", "Tractions assistées", "Rowing haltère unilatéral"],
+  "Tractions": ["Tractions assistées", "Tirage vertical bilatéral", "Tirage vertical unilatéral"],
+  // Bras
+  "Curl barre": ["Curl haltères", "Curl à la poulie", "Curl pupitre"],
+  "Curl haltères": ["Curl barre", "Curl à la poulie", "Curl marteau"],
+  "Curl incliné haltères": ["Curl haltères", "Curl pupitre", "Curl à la poulie"],
+  "Curl marteau": ["Reverse curl", "Curl haltères", "Curl à la poulie"],
+  "Extension triceps au-dessus de la tête": ["Barre au front", "Triceps poulie corde", "Dips sur banc"],
+  "Triceps poulie barre droite": ["Triceps poulie corde", "Barre au front", "Dips sur banc"],
+  "Triceps poulie corde": ["Triceps poulie barre droite", "Extension triceps au-dessus de la tête", "Dips sur banc"],
+  // Abdos
+  "Planche": ["Planche sur les genoux", "Dead bug", "Planche latérale"],
+  "Planche latérale": ["Planche latérale sur les genoux", "Planche", "Dead bug"],
+  // Jambes
+  "Chaise contre le mur": ["Squat au poids du corps", "Pont fessier", "Fentes"],
+  "Fentes": ["Fentes arrière", "Squat au poids du corps", "Step-up sur chaise"],
+  "Mollets debout": ["Mollets sur une jambe", "Corde à sauter", "Montées de genoux"],
+  "Squat au poids du corps": ["Squat sur chaise", "Chaise contre le mur", "Fentes arrière"],
+  "Squats sautés": ["Squat au poids du corps", "Step-up sur chaise", "Skaters"],
+  // Cardio à la maison
+  "Burpees": ["Burpees sans saut", "Mountain climbers", "Jumping jacks"],
+  "Jumping jacks": ["Jumping jacks sans saut", "Montées de genoux", "Corde à sauter"],
+  "Montées de genoux": ["Marche rapide sur place", "Jumping jacks", "Corde à sauter"],
+  "Mountain climbers": ["Mountain climbers lents", "Planche", "Montées de genoux"],
+  "Skaters": ["Fentes arrière", "Jumping jacks", "Squat au poids du corps"],
+  "Corde à sauter": ["Jumping jacks", "Montées de genoux", "Skaters"],
+};
+
+// Exercices ajoutés au catalogue pour servir de remplaçants : [nom, type, groupe, MET, suivi des records]
+const NOUVEAUX_EXERCICES = [
+  ["Pompes inclinées", "muscu", "pecs", 6, false], ["Pompes sur les genoux", "muscu", "pecs", 5, false],
+  ["Pompes déclinées", "muscu", "pecs", 8, false], ["Écarté haltères", "muscu", "pecs", 3.5, false],
+  ["Élévation latérale à la poulie", "muscu", "epaules", 3.5, false], ["Face pull", "muscu", "epaules", 3.5, false],
+  ["Rotation externe à la poulie", "muscu", "epaules", 3, false],
+  ["Soulevé de terre roumain", "muscu", "dos", 6, false], ["Bird dog", "muscu", "dos", 2.5, false],
+  ["Tractions assistées", "muscu", "dos", 5, false],
+  ["Planche sur les genoux", "muscu", "abdos", 2.5, false], ["Planche latérale sur les genoux", "muscu", "abdos", 2.5, false],
+  ["Dead bug", "muscu", "abdos", 3, false],
+  ["Pont fessier", "muscu", "jambes", 3.5, false], ["Fentes arrière", "muscu", "jambes", 4, false],
+  ["Step-up sur chaise", "muscu", "jambes", 5, false], ["Mollets sur une jambe", "muscu", "jambes", 3, false],
+  ["Squat sur chaise", "muscu", "jambes", 4, false],
+  ["Burpees sans saut", "mixte", "full_body", 6, false], ["Jumping jacks sans saut", "mixte", "full_body", 4.5, false],
+  ["Mountain climbers lents", "mixte", "full_body", 5, false], ["Marche rapide sur place", "cardio", "full_body", 4, false],
+];
+
+// Les remplaçants d'un exercice présents dans le catalogue du compte, dans l'ordre prévu.
+function remplacantsDe(nom, exercices) {
+  return (REMPLACANTS[nom] || []).map((n) => exercices.find((e) => e.nom === n)).filter(Boolean);
+}
+
+// Choix proposés pour une série : l'exercice prévu au programme (s'il a déjà été remplacé)
+// puis ses remplaçants, sans celui qui est en cours.
+function choixRemplacement(serie, exercices) {
+  const prevu = exercices.find((e) => e.id === (serie.origine || serie.exerciceId));
+  if (!prevu) return [];
+  return [prevu, ...remplacantsDe(prevu.nom, exercices)].filter((e) => e.id !== serie.exerciceId);
+}
+
+if (typeof module !== "undefined") module.exports = { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, produitDepuisOFF, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement };

@@ -148,6 +148,7 @@ function htmlCircuit(st, faites) {
         <b class="circuit-temps" id="circuit-temps" role="timer" aria-live="off"></b>
         <p class="salle-suivant">Ensuite : ${esc(nom)}</p>
         <p class="salle-rang">${rang}</p>
+        ${htmlRemplacants(r)}
       </div>
       <div class="salle-bas">
         <button type="button" class="salle-fait" data-a="passer">Passer le repos</button>
@@ -162,6 +163,7 @@ function htmlCircuit(st, faites) {
       <p class="salle-rang">${rang}</p>
       <b class="circuit-temps" id="circuit-temps" role="timer" aria-live="off"></b>
       ${suivante >= 0 && suivante !== st.i ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(series[suivante].exerciceId))}</p>` : ""}
+      ${htmlRemplacants(r)}
     </div>
     <div class="salle-bas">
       <button type="button" class="salle-fait" data-a="fait">${enSecondesI(st.i) ? "Terminer maintenant" : "Fait ✓"}</button>
@@ -187,6 +189,10 @@ function clicCircuit(e) {
     } else st.pauseA = maintenant;
   } else if (a === "fait") {
     st = apresEffort(st, maintenant);
+  } else if (a === "remplacer") {
+    remplacerExercice(st.i, b.dataset.id);
+    if (st.phase === "effort") st = etatEffort(st.i, maintenant); // le chrono repart sur le nouvel exercice
+    circuit.cle = ""; // même série, même phase : forcer le nouveau dessin
   } else if (a === "passer") {
     st = etatEffort(st.i, maintenant);
   } else if (a === "precedent") {

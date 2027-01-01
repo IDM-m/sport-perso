@@ -122,6 +122,7 @@ function peindreSalle() {
         ${champ("reps", estEnSecondes(nomExo(r.exerciceId)) ? "Secondes" : "Répétitions", r.reps, estEnSecondes(nomExo(r.exerciceId)) ? 5 : 1, "numeric")}
         ${champ("pauseSec", "Repos (s)", r.pauseSec, 15, "numeric")}
         ${suivant ? `<p class="salle-suivant">Ensuite : ${esc(nomExo(suivant.exerciceId))}</p>` : ""}
+        ${htmlRemplacants(r)}
         <select class="add-exo-select salle-changer" aria-label="Changer d'exercice"><option value="">Machine prise ? Changer d'exercice…</option>${optgroupsParGroupeMusculaire(state.exercices.filter((x) => x.type === "muscu" && x.id !== r.exerciceId))}</select>
       </div>
       <div class="salle-repos" id="salle-repos" hidden>
@@ -172,6 +173,7 @@ function clicSalle(e) {
   if (a === "fermer") return fermerSalle();
   if (a === "passer-repos") { arreterReposDemande(); return peindreRepos(); }
   if (a === "enregistrer") { fermerSalle(); $("#muscu-save").click(); return; }
+  if (a === "remplacer") { remplacerExercice(salle.i, b.dataset.id); return peindreSalle(); }
   if (a === "monter") {
     series.forEach((s) => { if (!s.done && s.exerciceId === r.exerciceId) s.poidsKg = Number(b.dataset.kg); });
     persistMuscuDraft();
@@ -210,17 +212,36 @@ function clicSalle(e) {
   salle.el.querySelector(".salle-fait")?.focus();
 }
 
-// Remplace l'exercice des séries pas encore faites, avec la dernière charge connue du nouveau.
+// Les 3 remplaçants prévus (regles.js), repliés sous un bouton : mode salle et mode circuit.
+function htmlRemplacants(serie) {
+  const liste = choixRemplacement(serie, state.exercices);
+  if (!liste.length) return "";
+  return `<details class="remplacants">
+      <summary>Pas possible ? Remplacer cet exercice</summary>
+      <div>${liste.map((x) => `<button type="button" data-a="remplacer" data-id="${esc(x.id)}">${x.id === serie.origine ? "Revenir à " : ""}${esc(x.nom)}</button>`).join("")}</div>
+      <p>Pour aujourd'hui seulement : ton programme ne change pas.</p>
+    </details>`;
+}
+
+// Remplace l'exercice de la série i et des séries pas encore faites du même exercice, pour cette
+// séance seulement (le programme ne change pas), avec la dernière charge connue du nouveau.
+function remplacerExercice(i, id) {
+  const ancien = state.muscuSeries[i]?.exerciceId;
+  if (!id || !ancien || id === ancien) return;
+  const connu = getLS(LS_LAST_SERIE, {})[id];
+  state.muscuSeries.forEach((s, k) => {
+    if (k !== i && (s.done || s.exerciceId !== ancien)) return;
+    const origine = s.origine || ancien;
+    Object.assign(s, { exerciceId: id, origine: id === origine ? undefined : origine, poidsKg: connu?.poidsKg || 0, reps: connu?.reps || s.reps, cible: 0, done: false });
+  });
+  persistMuscuDraft();
+  showToast(`${nomExo(id)} à la place de ${nomExo(ancien)}`);
+}
+
 function changerExercice(e) {
   const id = e.target.classList.contains("salle-changer") && e.target.value;
   if (!id) return;
-  const ancien = state.muscuSeries[salle.i].exerciceId;
-  const connu = getLS(LS_LAST_SERIE, {})[id];
-  state.muscuSeries.forEach((s, i) => {
-    if (i !== salle.i && (s.done || s.exerciceId !== ancien)) return;
-    Object.assign(s, { exerciceId: id, poidsKg: connu?.poidsKg || 0, reps: connu?.reps || s.reps, cible: 0, done: false });
-  });
-  persistMuscuDraft();
+  remplacerExercice(salle.i, id);
   peindreSalle();
 }
 

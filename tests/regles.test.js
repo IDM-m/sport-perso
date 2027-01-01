@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine } = require("../regles.js");
+const { estEnSecondes, fmtObjectif, metTapis, objectifSemaine, dureeCardioSemaine, REMPLACANTS, NOUVEAUX_EXERCICES, remplacantsDe, choixRemplacement } = require("../regles.js");
 
 const sets = (...reps) => ({ sets: reps.map((reps) => ({ reps })) });
 
@@ -78,4 +78,38 @@ test("produit inconnu ou sans calories : rien", () => {
 test("portion par défaut : 100 g", () => {
   const j = { status: 1, product: { product_name: "Riz", nutriments: { "energy-kcal_100g": 130 } } };
   assert.deepEqual(produitDepuisOFF(j), { nom: "Riz", kcal100: 130, prot100: 0, portion: 100 });
+});
+
+const catalogue = (...noms) => noms.map((nom, i) => ({ id: `id${i}`, nom }));
+
+test("remplaçants : les 3 prévus, dans l'ordre, pris dans le catalogue", () => {
+  const exos = catalogue("Développé couché barre", "Pompes", "Développé couché haltères", "Développé incliné Smith");
+  assert.deepEqual(remplacantsDe("Développé couché barre", exos).map((e) => e.nom), ["Développé couché haltères", "Développé incliné Smith", "Pompes"]);
+});
+
+test("remplaçants : un exercice absent du catalogue est sauté, inconnu donne une liste vide", () => {
+  const exos = catalogue("Pompes", "Pompes inclinées");
+  assert.deepEqual(remplacantsDe("Pompes", exos).map((e) => e.nom), ["Pompes inclinées"]);
+  assert.deepEqual(remplacantsDe("Exercice inventé", exos), []);
+});
+
+test("remplaçants : chaque exercice en a 3, différents et différents de lui", () => {
+  for (const [nom, liste] of Object.entries(REMPLACANTS)) {
+    assert.equal(liste.length, 3, nom);
+    assert.equal(new Set(liste).size, 3, nom);
+    assert.ok(!liste.includes(nom), nom);
+  }
+});
+
+test("remplaçants : les nouveaux exercices sont bien décrits", () => {
+  for (const [nom, type, groupe, met] of NOUVEAUX_EXERCICES) {
+    assert.ok(nom && ["muscu", "mixte", "cardio"].includes(type) && groupe && met > 0, nom);
+  }
+});
+
+test("remplacement : après un changement, on peut revenir à l'exercice prévu ou prendre un autre remplaçant", () => {
+  const exos = catalogue("Planche", "Planche sur les genoux", "Dead bug", "Planche latérale");
+  const id = (nom) => exos.find((e) => e.nom === nom).id;
+  assert.deepEqual(choixRemplacement({ exerciceId: id("Planche") }, exos).map((e) => e.nom), ["Planche sur les genoux", "Dead bug", "Planche latérale"]);
+  assert.deepEqual(choixRemplacement({ exerciceId: id("Dead bug"), origine: id("Planche") }, exos).map((e) => e.nom), ["Planche", "Planche sur les genoux", "Planche latérale"]);
 });
